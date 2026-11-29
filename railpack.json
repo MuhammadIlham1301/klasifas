@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "steps": {
+    "install": {
+      "commands": [
+        "...",
+        {
+          "src": "requirements-prod.txt",
+          "dest": "requirements-prod.txt"
+        },
+        "pip install --no-cache-dir -r requirements-prod.txt"
+      ]
+    }
+  },
+  "deploy": {
+    "startCommand": "gunicorn --config deploy/gunicorn.railway.conf.py --bind 0.0.0.0:${PORT:-8000} wsgi:app"
+  }
+}
