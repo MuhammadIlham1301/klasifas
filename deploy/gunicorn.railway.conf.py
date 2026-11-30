@@ -7,7 +7,9 @@ import os
 
 port = os.environ.get("PORT", "8000")
 bind = f"0.0.0.0:{port}"
-workers = int(os.environ.get("GUNICORN_WORKERS", "2"))
+# MVP: one worker keeps the in-memory rate limiter exact. Use an external
+# limiter before raising GUNICORN_WORKERS above 1.
+workers = int(os.environ.get("GUNICORN_WORKERS", "1"))
 worker_class = "sync"
 timeout = int(os.environ.get("GUNICORN_TIMEOUT", "60"))
 graceful_timeout = 30

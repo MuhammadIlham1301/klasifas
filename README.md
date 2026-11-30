@@ -31,7 +31,7 @@ KlasiFas dikembangkan sebagai proyek akademik Capstone berupa MVP/prototipe loka
 
 ## 2. Ruang Lingkup dan Fitur Utama
 
-KlasiFas mencakup sepuluh kebutuhan fungsional:
+KlasiFas mencakup tiga belas kebutuhan fungsional:
 
 | ID | Fitur | Deskripsi |
 |---|---|---|
@@ -45,6 +45,9 @@ KlasiFas mencakup sepuluh kebutuhan fungsional:
 | FR-08 | Pencarian dan Filter | Pencarian dan penyaringan tiket operasional oleh Admin Sarpras. |
 | FR-09 | Audit Log | Pencatatan perubahan kategori dan status resmi. |
 | FR-10 | Fallback Manual | Laporan tetap diterima ketika klasifikasi otomatis tidak tersedia atau gagal. |
+| FR-11 | Hybrid AI Chatbot | FAQ-first per kategori K1-K7 dengan Gemini sebagai fallback; chat anonim tidak disimpan. |
+| FR-12 | Pengelolaan FAQ | Admin Sarpras mengelola FAQ per kategori K1-K7 tanpa mengubah kategori resmi. |
+| FR-13 | Chat Log | Riwayat untuk Pelapor login; Admin membaca seluruh log; retensi 90 hari. |
 
 ### 2.1 Kategori Keluhan
 
@@ -300,7 +303,7 @@ Status fase mengikuti rincian task dan kriteria penyelesaian pada `docs/TASKS.md
 
 | Dokumen | Keterangan |
 |---|---|
-| [PRD.md](docs/PRD.md) | Kebutuhan produk dan FR-01 sampai FR-10 |
+| [PRD.md](docs/PRD.md) | Kebutuhan produk dan FR-01 sampai FR-13 |
 | [TECHSTACK.md](docs/TECHSTACK.md) | Arsitektur dan teknologi |
 | [SECURITY.md](docs/SECURITY.md) | Kebijakan keamanan dan privasi |
 | [DESIGN.md](docs/DESIGN.md) | Spesifikasi UI/UX dan design tokens |

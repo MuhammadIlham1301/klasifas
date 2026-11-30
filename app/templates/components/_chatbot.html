@@ -1,0 +1,56 @@
+<div class="kf-chat" id="kf-chat" data-endpoint="{{ url_for('chatbot.send_message') }}" data-faq-endpoint="{{ url_for('chatbot.list_public_faqs') }}" data-csrf="{{ csrf_token() }}" hidden>
+    <section class="kf-chat__panel" id="kf-chat-panel" role="dialog" aria-labelledby="kf-chat-title" hidden>
+        <header class="kf-chat__header">
+            <div>
+                <h2 class="kf-chat__title" id="kf-chat-title">Asisten KlasiFas</h2>
+                <p class="kf-chat__subtitle">FAQ Kampus &amp; AI &middot; jawaban AI dapat keliru</p>
+            </div>
+            <button type="button" class="btn-close btn-close-white" id="kf-chat-close" aria-label="Tutup asisten"></button>
+        </header>
+
+        <div class="kf-chat__toolbar">
+            <label class="visually-hidden" for="kf-chat-category">Pilih kategori K1–K7</label>
+            <select class="form-select form-select-sm kf-chat__category" id="kf-chat-category" aria-label="Pilih kategori fasilitas K1 sampai K7">
+                <option value="">Semua kategori (K1–K7)</option>
+            </select>
+        </div>
+
+        <div class="kf-chat__messages" id="kf-chat-messages" role="log" aria-live="polite">
+            <div class="kf-chat__bubble kf-chat__bubble--bot">Halo! Pilih kategori K1–K7 atau tulis pertanyaan Anda. Sistem akan mencari FAQ resmi lebih dulu sebelum fallback AI.</div>
+        </div>
+
+        <div class="kf-chat__suggestions" id="kf-chat-suggestions">
+            <button type="button" class="kf-chat__chip">Bagaimana cara melapor?</button>
+            <button type="button" class="kf-chat__chip">Cara melacak tiket?</button>
+            <button type="button" class="kf-chat__chip">Bantu saya menulis keluhan</button>
+        </div>
+
+        <form class="kf-chat__form" id="kf-chat-form">
+            <div class="flex-grow-1">
+                <label class="visually-hidden" for="kf-chat-input">Tulis pertanyaan</label>
+                <textarea class="form-control kf-chat__input" id="kf-chat-input" rows="2" maxlength="1000" placeholder="Tulis pertanyaan (maks 1000 karakter)..."></textarea>
+                <div class="d-flex justify-content-between align-items-center mt-1">
+                    <span class="kf-chat__counter" id="kf-chat-counter">0 / 1000</span>
+                    {% if g.reporter %}
+                    <a class="kf-chat__history-link" href="{{ url_for('chatbot.reporter_chat_history') }}">Riwayat Chat</a>
+                    {% endif %}
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="kf-chat-send" aria-label="Kirim pesan">
+                <i class="bi bi-send" aria-hidden="true"></i>
+            </button>
+        </form>
+        <p class="kf-chat__note">
+            {% if g.reporter %}
+            Percakapan disimpan ke Riwayat Chat Anda (maks 90 hari). Jangan kirim password atau token tiket.
+            {% else %}
+            Riwayat tidak disimpan. Masuk sebagai Pelapor untuk menyimpan riwayat. Jangan kirim password atau token tiket.
+            {% endif %}
+        </p>
+    </section>
+
+    <button type="button" class="kf-chat__toggle" id="kf-chat-toggle" aria-controls="kf-chat-panel" aria-expanded="false">
+        <i class="bi bi-chat-dots-fill" aria-hidden="true"></i>
+        <span>Tanya Asisten</span>
+    </button>
+</div>

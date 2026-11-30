@@ -41,6 +41,14 @@ class Config:
     TRACK_RATE_LIMIT_PER_MINUTE = _env_number('TRACK_RATE_LIMIT_PER_MINUTE', '15', int)
     TRACK_RATE_LIMIT_WINDOW_SECONDS = _env_number('TRACK_RATE_LIMIT_WINDOW_SECONDS', '60', int)
 
+    # Chatbot Gemini: widget dan FAQ tetap aktif walau GEMINI_API_KEY kosong.
+    GEMINI_API_KEY = (os.environ.get('GEMINI_API_KEY') or '').strip()
+    GEMINI_MODEL = (os.environ.get('GEMINI_MODEL') or '').strip() or 'gemini-3.5-flash-lite'
+    GEMINI_TIMEOUT_SECONDS = _env_number('GEMINI_TIMEOUT_SECONDS', '12', int)
+    CHATBOT_MAX_REQUESTS_PER_MINUTE = _env_number('CHATBOT_MAX_REQUESTS_PER_MINUTE', '10', int)
+    CHATBOT_MAX_REQUESTS_PER_DAY = _env_number('CHATBOT_MAX_REQUESTS_PER_DAY', '300', int)
+    CHATBOT_MAX_BODY_BYTES = 16 * 1024
+
     @classmethod
     def init_app(cls, app=None):
         """
@@ -100,7 +108,13 @@ class Config:
                 "integer tidak negatif."
             )
 
-        for key in ('TRACK_RATE_LIMIT_PER_MINUTE', 'TRACK_RATE_LIMIT_WINDOW_SECONDS'):
+        for key in (
+            'TRACK_RATE_LIMIT_PER_MINUTE',
+            'TRACK_RATE_LIMIT_WINDOW_SECONDS',
+            'GEMINI_TIMEOUT_SECONDS',
+            'CHATBOT_MAX_REQUESTS_PER_MINUTE',
+            'CHATBOT_MAX_REQUESTS_PER_DAY',
+        ):
             value = cls._effective_config_value(app, key)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise ValueError(
@@ -142,6 +156,7 @@ class TestingConfig(Config):
     """Konfigurasi khusus pengujian otomatis (pytest)."""
     TESTING = True
     DEBUG = False
+    GEMINI_API_KEY = ''
     WTF_CSRF_ENABLED = False
     SQLALCHEMY_DATABASE_URI = os.environ.get('TEST_DATABASE_URL')
     SESSION_COOKIE_SECURE = False

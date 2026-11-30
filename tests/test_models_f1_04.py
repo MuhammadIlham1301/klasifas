@@ -13,7 +13,7 @@ from sqlalchemy import CheckConstraint, ForeignKeyConstraint, UniqueConstraint
 from sqlalchemy.dialects import postgresql
 
 import app.models as models
-from app.models import AuditLog, Base, Category, Ticket, User
+from app.models import AuditLog, Base, Category, ChatLog, FAQ, Ticket, User
 
 
 VERSIONS_DIR = Path(__file__).resolve().parents[1] / "migrations" / "versions"
@@ -38,6 +38,8 @@ def test_all_tables_registered():
         "categories",
         "tickets",
         "audit_logs",
+        "faqs",
+        "chat_logs",
     }
 
 
@@ -46,17 +48,25 @@ def test_model_classes_map_to_tables():
     assert Category.__tablename__ == "categories"
     assert Ticket.__tablename__ == "tickets"
     assert AuditLog.__tablename__ == "audit_logs"
+    assert FAQ.__tablename__ == "faqs"
+    assert ChatLog.__tablename__ == "chat_logs"
 
 
 # --- Primary key BIGSERIAL (LOCKED #6 / #16) ---
-@pytest.mark.parametrize("table_name", ["users", "categories", "tickets", "audit_logs"])
+@pytest.mark.parametrize(
+    "table_name",
+    ["users", "categories", "tickets", "audit_logs", "faqs", "chat_logs"],
+)
 def test_primary_key_is_biginteger_autoincrement(table_name):
     pk = _column(_table(table_name), "id")
     assert pk.primary_key is True
     assert pk.autoincrement in (True, "auto")
 
 
-@pytest.mark.parametrize("table_name", ["users", "categories", "tickets", "audit_logs"])
+@pytest.mark.parametrize(
+    "table_name",
+    ["users", "categories", "tickets", "audit_logs", "faqs", "chat_logs"],
+)
 def test_primary_key_renders_bigserial(table_name):
     from sqlalchemy.schema import CreateTable
 
@@ -207,6 +217,82 @@ def test_tickets_assignment_is_not_a_status():
     assert "assigned" not in status_check.lower()
 
 
+# --- faqs ---
+def test_faq_columns_and_length_checks():
+    faqs = _table("faqs")
+    assert _column(faqs, "category_id").nullable is False
+    assert _column(faqs, "question").nullable is False
+    assert _column(faqs, "answer").nullable is False
+    assert _column(faqs, "keywords").nullable is True
+    assert _column(faqs, "created_by_id").nullable is True
+    assert _column(faqs, "updated_by_id").nullable is True
+    assert _column(faqs, "is_active").nullable is False
+    assert _column(faqs, "sort_order").nullable is False
+    assert str(_column(faqs, "is_active").server_default.arg) == "true"
+    assert str(_column(faqs, "sort_order").server_default.arg) == "0"
+
+    checks = {
+        c.name: str(c.sqltext)
+        for c in faqs.constraints
+        if isinstance(c, CheckConstraint)
+    }
+    assert "ck_faqs_question_length" in checks
+    assert "ck_faqs_answer_length" in checks
+    assert "ck_faqs_keywords_length" in checks
+    assert "200" in checks["ck_faqs_question_length"]
+    assert "1000" in checks["ck_faqs_answer_length"]
+    assert "500" in checks["ck_faqs_keywords_length"]
+
+
+def test_faq_indexes_match_migration():
+    indexes = {
+        ix.name: [c.name for c in ix.columns] for ix in _table("faqs").indexes
+    }
+    assert indexes["ix_faqs_category_id_is_active_sort_order"] == [
+        "category_id",
+        "is_active",
+        "sort_order",
+    ]
+
+
+# --- chat_logs ---
+def test_chat_log_columns_source_and_limits():
+    chat_logs = _table("chat_logs")
+    assert _column(chat_logs, "reporter_id").nullable is True
+    assert _column(chat_logs, "category_id").nullable is True
+    assert _column(chat_logs, "faq_id").nullable is True
+    assert _column(chat_logs, "question").nullable is False
+    assert _column(chat_logs, "answer").nullable is False
+    assert _column(chat_logs, "source").nullable is False
+    assert _column(chat_logs, "source").type.length == 16
+
+    checks = {
+        c.name: str(c.sqltext)
+        for c in chat_logs.constraints
+        if isinstance(c, CheckConstraint)
+    }
+    assert "1000" in checks["ck_chat_logs_question_length"]
+    assert "2000" in checks["ck_chat_logs_answer_length"]
+    for source in ("faq", "ai", "fallback"):
+        assert f"'{source}'" in checks["ck_chat_logs_source"]
+
+    for forbidden in ("ip_address", "user_agent", "cookie", "token"):
+        assert forbidden not in chat_logs.columns
+
+
+def test_chat_log_indexes_match_migration():
+    indexes = {
+        ix.name: [str(e) for e in ix.expressions]
+        for ix in _table("chat_logs").indexes
+    }
+    assert indexes["ix_chat_logs_reporter_id_created_at"] == [
+        "chat_logs.reporter_id",
+        "created_at DESC",
+    ]
+    assert indexes["ix_chat_logs_created_at"] == ["created_at DESC"]
+    assert indexes["ix_chat_logs_category_id"] == ["chat_logs.category_id"]
+
+
 # --- timestamps timezone-aware (LOCKED #5) ---
 @pytest.mark.parametrize(
     "table_name,cols",
@@ -218,6 +304,8 @@ def test_tickets_assignment_is_not_a_status():
             ["created_at", "updated_at", "photo_uploaded_at", "resolved_at"],
         ),
         ("audit_logs", ["created_at"]),
+        ("faqs", ["created_at", "updated_at"]),
+        ("chat_logs", ["created_at"]),
     ],
 )
 def test_datetime_columns_are_timezone_aware(table_name, cols):
@@ -235,10 +323,16 @@ EXPECTED_ON_DELETE = {
     ("tickets", "official_category_id"): ("categories", "RESTRICT"),
     ("audit_logs", "ticket_id"): ("tickets", "RESTRICT"),
     ("audit_logs", "actor_user_id"): ("users", "SET NULL"),
+    ("faqs", "category_id"): ("categories", "RESTRICT"),
+    ("faqs", "created_by_id"): ("users", "SET NULL"),
+    ("faqs", "updated_by_id"): ("users", "SET NULL"),
+    ("chat_logs", "reporter_id"): ("users", "SET NULL"),
+    ("chat_logs", "category_id"): ("categories", "RESTRICT"),
+    ("chat_logs", "faq_id"): ("faqs", "SET NULL"),
 }
 
 
-def test_all_seven_fk_on_delete_behaviour():
+def test_all_fk_on_delete_behaviour():
     found = {}
     for fk in Base.metadata.tables.values():
         for constraint in fk.constraints:
@@ -277,6 +371,9 @@ def test_relationships_back_populate():
 def test_migration_files_exist():
     assert (VERSIONS_DIR / "0001_initial_schema.py").is_file()
     assert (VERSIONS_DIR / "0002_seed_categories.py").is_file()
+    assert (VERSIONS_DIR / "0003_ticket_photo_constraints.py").is_file()
+    assert (VERSIONS_DIR / "0003_add_ticket_photo_constraints.py").is_file()
+    assert (VERSIONS_DIR / "0004_hybrid_chatbot.py").is_file()
 
 
 def test_seed_migration_is_self_contained():
@@ -309,8 +406,54 @@ def test_migration_chain():
 
     rev1 = load("0001_initial_schema.py")
     rev2 = load("0002_seed_categories.py")
+    rev3 = load("0003_ticket_photo_constraints.py")
+    rev3_alias = load("0003_add_ticket_photo_constraints.py")
+    rev4 = load("0004_hybrid_chatbot.py")
     assert rev1.down_revision is None
     assert rev2.down_revision == rev1.revision
+    assert rev3.down_revision == rev2.revision
+    assert rev3_alias.down_revision == rev3.revision
+    assert rev4.down_revision == rev3_alias.revision
+
+
+def test_alembic_script_directory_has_single_head():
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    config = Config()
+    config.set_main_option("script_location", str(VERSIONS_DIR.parent))
+    script = ScriptDirectory.from_config(config)
+
+    assert script.get_heads() == ["0004_hybrid_chatbot"]
+    assert script.get_revision("0003_ticket_photo_constraints") is not None
+    assert script.get_revision("0003_add_ticket_photo_constraints") is not None
+
+
+def test_hybrid_migration_is_self_contained():
+    text = (VERSIONS_DIR / "0004_hybrid_chatbot.py").read_text(
+        encoding="utf-8"
+    )
+    assert "from app.models" not in text
+    assert "import app.models" not in text
+    assert 'down_revision = "0003_add_ticket_photo_constraints"' in text
+    for table in ("faqs", "chat_logs"):
+        assert f'"{table}"' in text
+    for constraint in (
+        "ck_faqs_question_length",
+        "ck_faqs_answer_length",
+        "ck_faqs_keywords_length",
+        "ck_chat_logs_question_length",
+        "ck_chat_logs_answer_length",
+        "ck_chat_logs_source",
+    ):
+        assert constraint in text
+    for index in (
+        "ix_faqs_category_id_is_active_sort_order",
+        "ix_chat_logs_reporter_id_created_at",
+        "ix_chat_logs_created_at",
+        "ix_chat_logs_category_id",
+    ):
+        assert index in text
 
 
 # --- Decimal placeholder agar import terpakai (menjaga lint) ---

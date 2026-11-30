@@ -3,16 +3,12 @@
 Gunicorn hanya mendengarkan loopback; Nginx menjadi satu-satunya pintu masuk
 publik dan meneruskan header proxy tepercaya.
 """
-import multiprocessing
 import os
 
 bind = "127.0.0.1:8000"
-workers = int(
-    os.environ.get(
-        "GUNICORN_WORKERS",
-        min(4, (multiprocessing.cpu_count() or 1) * 2 + 1),
-    )
-)
+# MVP: one worker keeps the in-memory rate limiter exact. Use an external
+# limiter before raising GUNICORN_WORKERS above 1.
+workers = int(os.environ.get("GUNICORN_WORKERS", "1"))
 worker_class = "sync"
 timeout = int(os.environ.get("GUNICORN_TIMEOUT", "30"))
 graceful_timeout = 30

@@ -1,6 +1,6 @@
 ---
 name: KlasiFas Design System
-version: 2.0.0
+version: 2.1.1
 canonical: true
 status: consolidated-design-handoff
 product: KlasiFas
@@ -110,12 +110,14 @@ Motion & Interaction adalah spesifikasi lintas halaman, bukan halaman/fitur prod
 
 ### 4.1 Pelapor (publik)
 
-**Halaman:** Form Pelaporan, Tanda Terima, Pelacakan Tiket.
+**Halaman:** Form Pelaporan, Tanda Terima, Pelacakan Tiket, Hybrid AI Chatbot, Riwayat Chat.
 
 - Tidak memerlukan login staf.
 - Mengirim laporan untuk Gedung FTII; lantai dropdown Lantai 1–4; nama ruang free-text; detail lokasi tambahan opsional.
 - Kategori pilihan pelapor bersifat opsional dan informasional.
 - Foto bukti opsional.
+- Chatbot tersedia untuk pengunjung anonim dan Pelapor login. Anonim boleh bertanya, tetapi tidak memiliki riwayat tersimpan.
+- Pelapor login dapat membuka Riwayat Chat miliknya; jangan tampilkan tautan riwayat untuk anonim.
 - Setelah laporan berhasil, tampilkan kode tiket resmi (format `KF-XXXXXX`) dan token rahasia 128-bit (`token_urlsafe(16)`, sekitar 22 karakter URL-safe base64). Nilai hash SHA-256 (64 karakter heksadesimal) disimpan di basis data, sedangkan token asli hanya diperlihatkan satu kali pada tanda terima konfirmasi.
 - Pelacakan memerlukan kombinasi kode tiket + token rahasia yang valid.
 - Hanya tampilkan tiket yang cocok dengan kedua kredensial tersebut. Jangan bocorkan nama/identitas pelapor, tiket orang lain, atau informasi internal.
@@ -123,7 +125,7 @@ Motion & Interaction adalah spesifikasi lintas halaman, bukan halaman/fitur prod
 
 ### 4.2 Admin Sarpras
 
-**Halaman:** Antrean Tiket, Verifikasi & Penugasan, Audit Log.
+**Halaman:** Antrean Tiket, Verifikasi & Penugasan, Audit Log, Kelola FAQ, Chat Log.
 
 - Memantau antrean laporan.
 - Meninjau deskripsi dan rekomendasi kategori Naive Bayes.
@@ -131,6 +133,8 @@ Motion & Interaction adalah spesifikasi lintas halaman, bukan halaman/fitur prod
 - Menetapkan teknisi/responsible person.
 - Memantau perubahan status dan tindak lanjut.
 - Memiliki akses baca Audit Log operasional.
+- Mengelola FAQ per kategori K1-K7. Kategori resmi tidak dapat ditambah, diubah, atau dihapus dari layar ini.
+- Melihat seluruh Chat Log Pelapor. Jangan menampilkan aksi edit/hapus isi Chat Log.
 - Hanya gunakan filter, kategori, prioritas, SLA, ekspor, atau metrik jika benar-benar didukung PRD/backend. Jangan mengarang angka, target SLA, atau akurasi model.
 
 ### 4.3 Teknisi
@@ -140,6 +144,7 @@ Motion & Interaction adalah spesifikasi lintas halaman, bukan halaman/fitur prod
 - Hanya melihat tiket yang ditugaskan kepada akun teknisi tersebut.
 - Kategori resmi read-only; tidak dapat memverifikasi atau mengubah kategori.
 - Tidak dapat membuka Audit Log operasional.
+- Tidak memiliki akses ke Chat Log chatbot, FAQ admin, maupun menu chatbot.
 - Catatan tindakan lapangan wajib diisi, tanpa batas minimum karakter arbitrer.
 - Foto dokumentasi hasil pekerjaan opsional.
 - Aksi progres yang ditampilkan mengikuti workflow aktual; desain saat ini membedakan “Tetap Diproses” dan “Selesaikan Pekerjaan”.
@@ -154,7 +159,7 @@ Motion & Interaction adalah spesifikasi lintas halaman, bukan halaman/fitur prod
 - Menampilkan agregat jumlah tiket, distribusi status, tren, kategori, dan lantai hanya jika datanya tersedia dan definisinya jelas.
 - Menjaga privasi: jangan menampilkan identitas atau deskripsi yang dapat mengidentifikasi pelapor.
 - Hindari angka contoh yang tampak seperti data produksi; labeli data sampel dengan jelas.
-- Tidak mengakses detail identitas atau Audit Log operasional.
+- Tidak mengakses detail identitas, Audit Log operasional, FAQ admin, atau Chat Log chatbot.
 
 ### 4.5 Login Staf dan Pelapor
 
@@ -168,6 +173,59 @@ Motion & Interaction adalah spesifikasi lintas halaman, bukan halaman/fitur prod
 - Field dan aturan validasi harus mengikuti mekanisme autentikasi Flask yang sudah ada.
 - Jangan menambahkan SSO, integrasi direktori, registrasi publik, reset password, MFA, atau aturan password baru jika belum ada di proyek.
 - Pesan gagal login tidak boleh membocorkan apakah username terdaftar.
+
+### 4.6 Hybrid AI Chatbot (FR-11 s.d. FR-13)
+
+**Halaman dan komponen:**
+
+- Widget chatbot mengambang di halaman publik dan portal Pelapor.
+- Panel Riwayat Chat Pelapor.
+- Halaman Admin Sarpras: Kelola FAQ dan Chat Log.
+
+**Widget chatbot:**
+
+- Judul "Asisten KlasiFas"; subjudul wajib menyatakan jawaban AI dapat keliru.
+- Selector kategori K1-K7. Kategori hanya untuk mempersempit FAQ; bukan kategori tiket final.
+- Chip FAQ yang berasal dari FAQ aktif kategori terpilih.
+- Area pesan memakai `role="log"` dan `aria-live="polite"`.
+- Input teks maksimal 1000 karakter; UI menampilkan hitungan karakter dan server menolak kelebihan. History maksimal 6 item x 1500 karakter; jawaban AI maksimal 512 token.
+- Tombol kirim memiliki label aksesibel; Enter mengirim, Shift+Enter membuat baris baru.
+- Semua teks pesan dirender sebagai teks, bukan HTML.
+- Status sumber jawaban boleh ditampilkan halus: FAQ, AI, atau fallback. Jangan menampilkan skor internal, prompt, model, atau detail API.
+- Untuk anonim: tampilkan catatan "Riwayat tidak disimpan. Masuk sebagai Pelapor untuk menyimpan riwayat."
+- Untuk Pelapor login: tampilkan tautan "Riwayat Chat".
+- Jangan tampilkan aksi buat/ubah tiket dari chatbot.
+
+**Riwayat Chat Pelapor:**
+
+- Hanya menampilkan data milik Pelapor login.
+- Urutkan terbaru lebih dahulu; gunakan pagination atau daftar bertahap.
+- Tampilkan pertanyaan (maksimal 1000 karakter), jawaban (maksimal 2000 karakter), kategori, sumber, dan waktu.
+- Empty state dengan ajakan membuka chatbot.
+- Tidak ada pencarian lintas pengguna, ekspor, atau detail pengguna lain.
+
+**Kelola FAQ Admin:**
+
+- Daftar FAQ dengan filter kategori K1-K7 dan status aktif/nonaktif.
+- Form tambah/ubah: kategori, pertanyaan (maksimal 200), jawaban (maksimal 1000), keyword (maksimal 500 total/20 term/40 karakter per term), status aktif, urutan.
+- Kategori bersifat pilihan tetap; jangan sediakan tombol tambah/ubah/hapus kategori.
+- Aksi nonaktifkan memakai konfirmasi dan POST ber-CSRF. Jangan hard delete jika masih direferensikan Chat Log.
+- Tampilkan empty state dan pesan validasi server-side.
+
+**Chat Log Admin:**
+
+- Filter kategori, sumber jawaban, rentang tanggal, dan pencarian teks.
+- Daftar hanya menampilkan `username`; detail menampilkan `full_name` dan `username`; jangan tampilkan email, telepon, kontak tiket, token, atau data sensitif lain.
+- `reporter_id` NULL ditampilkan sebagai "Pelapor dihapus".
+- Read-only; tidak ada tombol edit/hapus isi Chat Log dan tanpa ekspor identitas.
+- Tampilkan keterangan retensi 90 hari; jangan mengklaim cleanup berjalan sebelum job diimplementasikan.
+
+**Aksesibilitas dan responsif:**
+
+- Semua kontrol dapat dijangkau keyboard dan memiliki label.
+- Panel chatbot dapat ditutup dengan Escape dan mengembalikan fokus ke tombol pembuka.
+- Pada mobile, panel tidak boleh melebihi viewport dan input tetap terlihat saat keyboard muncul.
+- Hormati `prefers-reduced-motion`; jangan menambah animasi yang tidak perlu.
 
 ## 5. Workflow tiket
 
@@ -190,6 +248,9 @@ Detail transisi, siapa yang dapat memicu perubahan, dan syarat penutupan harus m
 - Kode tiket: ikuti format yang sudah diimplementasikan; jangan menetapkan format baru dari mockup.
 - Token pelacakan: token rahasia pengguna dibuat menggunakan `secrets.token_urlsafe(16)` (sekitar 22 karakter base64url, 128-bit entropi). Basis data PostgreSQL hanya menyimpan nilai hash SHA-256 (64 karakter heksadesimal). Verifikasi dilakukan dengan pencocokan hash *constant-time* via `hmac.compare_digest`.
 - Jangan menampilkan email, nomor ekstensi, alamat helpdesk, nama pejabat, server/node, SLA, jam layanan, response-time, akurasi/F1-score, confidence, dataset size, atau klaim integrasi tanpa sumber yang sah.
+- Chatbot hanya memakai kategori K1-K7. Jangan menampilkan kategori chatbot baru atau kategori mockup.
+- Jangan menampilkan nama model, prompt sistem, skor kecocokan FAQ, API key, atau detail internal Gemini.
+- Jangan menampilkan angka retensi selain 90 hari; jangan mengklaim pembersihan otomatis sudah berjalan sebelum diimplementasikan.
 - Semua identitas dan angka pada mockup harus diberi label data ilustratif.
 
 ## 7. Aset dan implementasi
@@ -210,6 +271,12 @@ Detail transisi, siapa yang dapat memicu perubahan, dan syarat penutupan harus m
 - [ ] Kategori pilihan pelapor tidak dianggap kategori final.
 - [ ] Admin dapat verifikasi/koreksi kategori dan mengelola penugasan sesuai hak akses.
 - [ ] Audit Log hanya dapat dibaca Admin Sarpras.
+- [ ] Chat Log hanya dapat dibaca Pelapor pemiliknya dan Admin Sarpras; Teknisi dan Pimpinan tidak memiliki menu atau akses.
+- [ ] Widget chatbot memakai kategori K1-K7 dan tidak menampilkan kategori baru.
+- [ ] Anonim melihat catatan riwayat tidak disimpan; Pelapor login melihat tautan Riwayat Chat.
+- [ ] Kelola FAQ hanya tersedia untuk Admin Sarpras dan tidak menyediakan CRUD kategori resmi.
+- [ ] Chat Log Admin read-only, daftar hanya username, detail full name+username, dan menampilkan keterangan retensi 90 hari.
+- [ ] Batas 1000 pesan, 200/1000/500 FAQ, dan 1000/2000 Chat Log konsisten di UI dan server.
 - [ ] Teknisi hanya melihat tiket penugasannya; kategori read-only.
 - [ ] Pimpinan hanya melihat agregat anonim dan read-only.
 - [ ] Tidak ada SLA, angka model, kontak, integrasi, atau SOP fiktif.

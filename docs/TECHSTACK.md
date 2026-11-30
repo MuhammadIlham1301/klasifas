@@ -5,8 +5,8 @@
 **Institusi:** Universitas Muhammadiyah Prof. Dr. HAMKA (UHAMKA)  
 **Fakultas:** Fakultas Teknologi Industri dan Informatika (FTII)  
 **Kelompok:** 7  
-**Status Dokumen:** Revisi Verifikasi Implementasi (v1.4)
-**Dokumen Acuan:** `docs/PRD.md`, `docs/SECURITY.md`, `README.md`, dan verifikasi source code aktual
+**Status Dokumen:** Revisi Verifikasi Implementasi Hybrid AI Chatbot (v1.7)
+**Dokumen Acuan:** `docs/PRD.md` v1.6, `docs/SECURITY.md` v1.2, `README.md`, dan verifikasi source code aktual
 
 ---
 
@@ -173,6 +173,30 @@ Akses tiket dibatasi pada `assigned_technician_id` milik teknisi login. Tiket mi
 
 Dashboard bersifat read-only dan tidak memuat PII pelapor.
 
+#### Implementasi `app/routes/chatbot.py` dan `app/routes/chatbot_admin.py` (FR-11 s.d. FR-13)
+
+Status: **diimplementasikan dan terverifikasi.** Route chatbot publik, Riwayat Chat Pelapor, pengelolaan FAQ Admin, dan Chat Log Admin tersedia; targeted tests dan full regression 721 passed pada database uji.
+
+| Method | Path | Fungsi | Akses |
+| :--- | :--- | :--- | :--- |
+| POST | `/chatbot/pesan` | Kirim pesan; FAQ-first, Gemini fallback; simpan log hanya jika Pelapor login. | Publik anonim dan Pelapor |
+| GET | `/chatbot/faq` | Daftar FAQ aktif per kategori K1-K7 untuk chip/saran UI. | Publik |
+| GET | `/chatbot/riwayat` | Halaman Chat Log milik Pelapor login. | Pelapor |
+| GET | `/admin/chatbot/faq` | Daftar FAQ dan filter kategori. | Admin Sarpras |
+| GET/POST | `/admin/chatbot/faq/baru` | Form tambah FAQ. | Admin Sarpras |
+| GET/POST | `/admin/chatbot/faq/<id>/ubah` | Form ubah FAQ. | Admin Sarpras |
+| POST | `/admin/chatbot/faq/<id>/status` | Set status FAQ secara eksplisit dan idempotent via `is_active`. | Admin Sarpras |
+| GET | `/admin/chatbot/chat-log` | Seluruh Chat Log dengan filter dan pagination. | Admin Sarpras |
+| GET | `/admin/chatbot/chat-log/<id>` | Detail read-only satu Chat Log. | Admin Sarpras |
+
+Aturan rute:
+
+- Endpoint JSON wajib mengembalikan 401/403 JSON, bukan redirect HTML atau halaman error HTML.
+- `reporter_id` tidak boleh diterima dari request; ambil dari `g.reporter.id`.
+- Kategori hanya boleh K1-K7 dan divalidasi terhadap `categories.is_active`.
+- Semua mutasi FAQ memakai CSRF.
+- Teknisi dan Pimpinan/Kaprodi tidak memiliki route Chat Log.
+
 #### Rute dan Handler Tingkat Aplikasi
 
 - `GET /favicon.ico` mengembalikan redirect 308 ke `static/favicon.svg`.
@@ -235,6 +259,9 @@ Flag ini adalah penanda proses, bukan status tiket tambahan.
 | `audit_service.py` | Sanitasi catatan audit, pencatatan perubahan kategori/status/penugasan, query audit log terpaginasi. |
 | `classification_service.py` | Orkestrasi preprocessing, pemuatan model, inferensi, threshold, dan fallback FR-10. |
 | `dashboard_service.py` | Agregasi KPI, distribusi kategori, tren waktu, distribusi lokasi, dan payload Chart.js. |
+| `chatbot_service.py` | Transport Gemini, validasi pesan/riwayat, redaksi secret, penyusunan prompt dengan konteks kategori/FAQ, dan fallback aman. |
+| `faq_service.py` | CRUD FAQ per kategori, validasi konten dan duplikat, pencarian keyword/overlap, daftar FAQ aktif, dan konteks prompt terbatas. |
+| `chat_log_service.py` | Penyimpanan Chat Log tersanitasi, query milik Pelapor, query seluruh log untuk Admin, dan pembersihan retensi 90 hari. |
 
 Catatan audit: `VALID_AUDIT_ACTIONS` pada `audit_service.py` mencakup `category_changed`, `status_changed`, dan `technician_assigned`. Konstanta `AUDIT_ACTIONS` pada `app/models/audit_log.py` masih mencantumkan dua aksi dan memiliki komentar bahwa penugasan teknisi belum diputuskan.
 
@@ -340,7 +367,8 @@ Klasifas/
 │   │   ├── report.py                     # Rute publik /, /lapor, /lacak
 │   │   ├── admin.py
 │   │   ├── technician.py
-│   │   └── dashboard.py
+│   │   ├── dashboard.py
+│   │   └── chatbot.py                    # Proxy Gemini aktual
 │   ├── services/                         # Logika bisnis
 │   │   ├── __init__.py
 │   │   ├── audit_service.py
@@ -349,7 +377,8 @@ Klasifas/
 │   │   ├── dashboard_service.py
 │   │   ├── ticket_photo.py
 │   │   ├── ticket_report.py
-│   │   └── ticket_tracking.py
+│   │   ├── ticket_tracking.py
+│   │   └── chatbot_service.py            # Transport Gemini aktual
 │   ├── ml/                               # NLP & ML in-process
 │   │   ├── __init__.py
 │   │   ├── classifier.py
@@ -368,6 +397,7 @@ Klasifas/
 │   │   │       ├── PublicSans-Regular.woff2
 │   │   │       └── PublicSans-SemiBold.woff2
 │   │   ├── js/
+│   │   │   ├── chatbot.js               # Widget chatbot aktual
 │   │   │   ├── dashboard.js
 │   │   │   └── portal.js
 │   │   └── vendor/
@@ -377,6 +407,7 @@ Klasifas/
 │   ├── templates/                        # Template Jinja2
 │   │   ├── base.html
 │   │   ├── components/
+│   │   │   ├── _chatbot.html            # Widget chatbot aktual
 │   │   │   ├── _code_box.html
 │   │   │   └── _macros.html
 │   │   ├── errors/
@@ -420,7 +451,7 @@ Klasifas/
 │   └── versions/
 │       ├── 0001_initial_schema.py
 │       └── 0002_seed_categories.py
-├── tests/                                # 34 file pengujian pytest
+├── tests/                                # 34 file baseline + test_chatbot.py
 ├── uploads/                              # Foto bukti; gitignored
 ├── .env.example                          # Template environment
 ├── .gitignore
@@ -458,6 +489,49 @@ Ketentuan implementasi `app/cli.py`:
 - Hash password menggunakan `app/utils/password.py` dengan Werkzeug `scrypt`.
 - Perintah hanya membuat akun; reset password, penonaktifan, dan perubahan role belum tersedia.
 - Tidak ada akun default yang dibuat otomatis.
+
+### 5.2 Struktur Implementasi Hybrid AI Chatbot (FR-11 s.d. FR-13)
+
+Status: **diimplementasikan di working tree**; verifikasi targeted dan full regression 721 passed pada database uji.
+
+| Path | Status | Tanggung jawab |
+| :--- | :--- | :--- |
+| `app/models/faq.py` | Ada | Model FAQ per kategori K1-K7, `is_active`, `sort_order`, timestamps. |
+| `app/models/chat_log.py` | Ada | Model Chat Log Pelapor, sumber jawaban, kategori, FAQ, timestamps. |
+| `app/services/faq_service.py` | Ada | CRUD FAQ, validasi duplikat, pencarian keyword/overlap, daftar FAQ aktif, konteks prompt terbatas. |
+| `app/services/chat_log_service.py` | Ada | Simpan/query Chat Log, redaksi, pagination, retensi 90 hari. |
+| `app/routes/chatbot_admin.py` | Ada | Blueprint `/admin/chatbot` untuk FAQ dan Chat Log. |
+| `app/templates/admin/faq_list.html`, `faq_form.html`, `chat_log.html` | Ada | UI Admin Sarpras. |
+| `app/templates/reporter/chat_log.html` | Ada | UI Chat Log milik Pelapor. |
+| `migrations/versions/0003_ticket_photo_constraints.py` | Ada | DDL constraint foto tiket dengan revision ID pendek `0003_ticket_photo_constraints`. |
+| `migrations/versions/0003_add_ticket_photo_constraints.py` | Ada | Bridge no-op dari `0003_ticket_photo_constraints` ke `0003_add_ticket_photo_constraints` agar DB dengan ID lama maupun baru tetap kompatibel. |
+| `migrations/versions/0004_hybrid_chatbot.py` | Ada | Tabel `faqs` dan `chat_logs`; `down_revision = "0003_add_ticket_photo_constraints"`. |
+| `app/routes/chatbot.py` | Ada | Perluas FAQ-first, kategori, persistensi, riwayat, guard JSON. |
+| `app/services/chatbot_service.py` | Ada | Perluas prompt dengan konteks kategori/FAQ dan fallback. |
+| `app/templates/components/_chatbot.html` | Ada | Tambah kategori, FAQ chip, tautan riwayat. |
+| `app/static/js/chatbot.js` | Ada | Kirim `category_id`, tampilkan sumber jawaban, status login. |
+| `app/templates/base.html` | Ada | Nav Chat Log Pelapor dan FAQ/Chat Log Admin. |
+| `tests/test_chatbot.py`, `test_models_f1_04.py` | Ada | Sesuaikan kontrak dan daftar tabel. |
+| `tests/test_faq_admin.py`, `test_chat_log_access.py`, `test_chatbot_hybrid.py` | Ada | Pengujian RBAC, validasi, FAQ-first, fallback, retensi, idempotensi status, dan batas konteks. |
+
+Model data minimum:
+
+- `faqs`: `id` BIGSERIAL, `category_id` FK `categories.id` ON DELETE RESTRICT, `question`, `answer`, `keywords`, `is_active`, `sort_order`, `created_by_id`, `updated_by_id`, `created_at`, `updated_at`.
+- `chat_logs`: `id` BIGSERIAL, `reporter_id` FK `users.id` ON DELETE SET NULL, `category_id` FK `categories.id` ON DELETE RESTRICT nullable, `faq_id` FK `faqs.id` ON DELETE SET NULL nullable, `question`, `answer`, `source` (`faq`/`ai`/`fallback`), `created_at`.
+- Index minimum: `chat_logs(reporter_id, created_at DESC)`, `chat_logs(created_at DESC)`, `chat_logs(category_id)`, `faqs(category_id, is_active, sort_order)`.
+- Tidak ada kolom IP, User-Agent, cookie, token, atau API key pada Chat Log.
+- Kategori resmi K1-K7 tidak diubah oleh migrasi chatbot.
+- `faqs.question` maksimal 200 karakter, `faqs.answer` maksimal 1000 karakter, dan `faqs.keywords` maksimal 500 karakter/20 term/40 karakter per term. `chat_logs.question` maksimal 1000 karakter dan `chat_logs.answer` maksimal 2000 karakter; validasi dilakukan sebelum simpan. Output AI yang melebihi 2000 karakter dipotong pada batas kalimat dan diberi penanda, bukan dipotong diam-diam.
+- Parameter final: threshold FAQ 0,60; minimal 2 token; margin 0,10; `MAX_MESSAGE_LENGTH=1000`; `MAX_HISTORY_ITEMS=6`; `MAX_HISTORY_ITEM_LENGTH=1500`; `MAX_OUTPUT_TOKENS=512`; body chatbot 16 KB.
+- Kode aktual sudah memakai `MAX_OUTPUT_TOKENS=512`, `MAX_HISTORY_ITEMS=6`, dan `MAX_HISTORY_ITEM_LENGTH=1500`; konteks Gemini dibatasi 50 kandidat FAQ dan maksimal 3 FAQ masuk prompt.
+- Cleanup retensi: command `flask --app wsgi purge-chat-logs` tersedia dan divalidasi targeted; provisioning Railway Cron harian `15 18 * * *` UTC beserta bukti eksekusi belum dilakukan. Hard delete batch 500-1000 dan seluruh query baca memfilter `created_at >= now() - 90 days`.
+
+Keputusan batas MVP:
+
+- Handler `CSRFError` dan `413` berlaku global. Endpoint `/chatbot/pesan` dan `/chatbot/faq` mengembalikan JSON; route lain tetap memakai halaman error HTML.
+- Kuota Gemini 300 request/hari bersifat global, bukan per pengguna atau per IP. Batas 10 pesan/menit tetap per IP. Risiko: satu klien dapat menghabiskan kuota harian bersama; evaluasi lanjutan diperlukan jika fairness per pengguna dibutuhkan.
+- FAQ matching sengaja memuat seluruh FAQ aktif untuk menjaga akurasi exact keyword dan ambiguitas. Konteks prompt tetap dibatasi 50 kandidat dan maksimal 3 FAQ. Risiko skalabilitas: waktu CPU dan memori naik seiring jumlah FAQ; evaluasi lanjutan diperlukan sebelum FAQ bertambah besar, misalnya kandidat terbatas, indeks pencarian, atau cache.
+- Railway Cron untuk retensi belum diprovisioning; sampai job dibuat, filter baca 90 hari tetap mencegah data kedaluwarsa tampil.
 
 ---
 
@@ -499,6 +573,8 @@ Catatan:
 - Tidak ada dependensi server produksi seperti Gunicorn atau Waitress.
 - `Werkzeug` tidak dipin eksplisit; digunakan melalui Flask untuk hashing password.
 - `Pillow` digunakan untuk validasi dan pemrosesan ulang foto.
+- Hybrid AI Chatbot **tidak menambah dependency baru**: transport Gemini memakai `urllib` standar dan pencocokan FAQ memakai tokenisasi/overlap Python sederhana.
+- Tidak ada vector database, embedding service, atau library LLM tambahan.
 
 ---
 
@@ -560,6 +636,21 @@ Catatan:
 
 - `TRUSTED_PROXIES_COUNT`, `TRACK_RATE_LIMIT_PER_MINUTE`, dan `TRACK_RATE_LIMIT_WINDOW_SECONDS` didukung oleh `config.py`, tetapi tidak tercantum di `.env.example`.
 - `TRACK_RATE_LIMIT_PER_MINUTE` dan `TRACK_RATE_LIMIT_WINDOW_SECONDS` **belum digunakan** oleh implementasi rate limiter saat ini.
+- `config.py` membaca `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_SECONDS`, `CHATBOT_MAX_REQUESTS_PER_DAY`, dan `CHATBOT_MAX_REQUESTS_PER_MINUTE`; placeholder berikut sudah tersedia di `.env.example` tanpa nilai secret:
+
+```bash
+# Hybrid AI Chatbot (Gemini fallback)
+GEMINI_API_KEY=
+GEMINI_MODEL=
+GEMINI_TIMEOUT_SECONDS=12
+CHATBOT_MAX_REQUESTS_PER_DAY=300
+CHATBOT_MAX_REQUESTS_PER_MINUTE=10
+```
+
+- Gunakan kelas Gemini Flash-Lite; ID model final diverifikasi melalui akun kampus lalu disimpan di `GEMINI_MODEL`. Jangan menebak ID model.
+- Batas final: output 512 token, temperature 0,2-0,3, timeout 12 detik, maksimal 300 request/hari, dan 10 pesan/menit/IP. Retry maksimal 1 untuk timeout/5xx; tanpa retry 429.
+- Gunakan tier Gemini berbayar untuk data pelapor nyata. Chatbot harus tetap berfungsi dari FAQ tanpa `GEMINI_API_KEY`.
+- `MAX_CONTENT_LENGTH` global 4 MB tetap untuk foto; endpoint chatbot wajib memeriksa body request sendiri dengan batas 16 KB.
 
 ### 7.3 Application Factory
 
@@ -570,7 +661,7 @@ Catatan:
 3. Menjalankan validasi konfigurasi.
 4. Menginisialisasi `db`, `migrate`, dan `csrf`.
 5. Memasang `ProxyFix` secara kondisional.
-6. Mendaftarkan blueprint `auth`, `admin`, `report`, `technician`, dan `dashboard`.
+6. Mendaftarkan blueprint `auth`, `admin`, `report`, `technician`, `dashboard`, dan `chatbot` (aktual); `chatbot_admin` masih rencana.
 7. Mendaftarkan redirect `/favicon.ico`.
 8. Mendaftarkan handler error 403/404/500.
 9. Mendaftarkan CLI `create-staff`.
@@ -591,7 +682,7 @@ Catatan:
 
 ### 8.2 Cakupan File Pengujian
 
-Terdapat 34 file pengujian:
+Terdapat 34 file pengujian pada baseline; `test_chatbot.py` adalah file chatbot aktual yang belum termasuk baseline tersebut:
 
 | Area | File |
 | :--- | :--- |
@@ -604,6 +695,8 @@ Terdapat 34 file pengujian:
 | Audit | `test_audit_f5_04.py`, `test_audit_f5_05.py`, `test_audit_f6_03.py` |
 | Teknisi | `test_technician_f6_01.py`, `test_technician_f6_02.py` |
 | Dashboard | `test_dashboard_f7_01.py`, `test_dashboard_f7_02.py`, `test_dashboard_f7_03.py`, `test_dashboard_f7_04.py` |
+| Chatbot (ada) | `test_chatbot.py` |
+| Chatbot hybrid (rencana) | `test_faq_admin.py`, `test_chat_log_access.py`, `test_chatbot_hybrid.py` |
 | CLI | `test_cli_create_staff.py` |
 | Error pages | `test_error_pages_vq21.py` |
 | UI/aset publik | `test_ui_cards.py`, `test_ui_container.py`, `test_ui_favicon.py`, `test_ui_inputs.py`, `test_ui_responsive.py`, `test_ui_toggler.py`, `test_ui_typography.py` |
@@ -615,6 +708,7 @@ Terdapat 34 file pengujian:
 - Alur tiket: transisi status, verifikasi kategori, penugasan, dan audit log.
 - Keamanan: RBAC, session, CSRF, validasi upload, token pelacakan, dan rate limit.
 - Dashboard: agregasi, filter, dan sanitasi data.
+- Chatbot hybrid: FAQ-first tanpa jaringan, threshold 0,60, fallback Gemini, redaksi token, kepemilikan Chat Log, penolakan Teknisi/Pimpinan, CRUD FAQ, CSRF, batas 1000/6x1500/512/16 KB, identitas Chat Log, dan retensi 89/90/91 hari.
 - UI: struktur halaman, input, responsivitas, dan favicon.
 
 ---
@@ -684,6 +778,9 @@ Implementasi aktual:
 - Audit log: `admin_sarpras`.
 - Verifikasi kategori dan penugasan: `admin_sarpras`.
 - Papan tugas dan pembaruan status: `teknisi` dengan pembatasan kepemilikan tiket.
+- Chatbot dan FAQ: dapat dipakai publik anonim dan `reporter`; Chat Log hanya disimpan untuk `reporter` login.
+- Chat Log: `reporter` hanya miliknya, `admin_sarpras` seluruh log, `teknisi` dan `pimpinan` ditolak.
+- Pengelolaan FAQ: `admin_sarpras`; kategori resmi K1-K7 read-only.
 - Data pelacakan publik tidak memuat nama/kontak pelapor, teknisi, hash token, confidence score, atau nama file foto internal.
 
 ---
@@ -700,6 +797,10 @@ Implementasi aktual:
 8. **Audit action constant tidak konsisten.** Service memakai tiga aksi, sedangkan konstanta model masih mencantumkan dua aksi.
 9. **Server produksi belum dipilih.** Tidak ada dependensi Gunicorn/Waitress pada `requirements.txt`.
 10. **Keputusan TBD tetap terbuka:** threshold final `ML_CONFIDENCE_THRESHOLD`, hosting demonstrasi, dan kebijakan retensi/batas final foto.
+11. **Hybrid AI Chatbot sudah diimplementasikan dan terverifikasi.** Route chatbot, FAQ, Chat Log, pengelolaan FAQ, redaksi, dan retensi tersedia; targeted tests dan full regression 721 passed pada database uji.
+12. **Migrasi chatbot tersedia sebagai `0004_hybrid_chatbot`.** Tabel `faqs` dan `chat_logs` dibuat oleh migrasi; database deployment tetap harus menjalankan `flask db upgrade` sebelum aplikasi dipakai.
+13. **ID model Gemini belum diverifikasi.** Kebijakan sudah final (Flash-Lite, output 512, 300/hari), tetapi ID persis harus diverifikasi pada akun kampus; placeholder `GEMINI_API_KEY` dan `GEMINI_MODEL` sudah ada di `.env.example` tanpa nilai secret.
+14. **Cleanup retensi belum diprovisioning di Railway.** Command `purge-chat-logs` dan filter baca 90 hari sudah diimplementasikan; Cron Service harian 18:15 UTC, job, dan bukti eksekusinya belum dibuat.
 
 ---
 
@@ -715,3 +816,29 @@ Implementasi aktual:
 8. Dependensi disesuaikan dengan `requirements.txt` aktual, termasuk Pillow dan penghapusan `pytest-cov`/`flake8`.
 9. Konfigurasi environment disesuaikan dengan `config.py` dan `.env.example`, termasuk validasi `SECRET_KEY` 64 heksadesimal dan isolasi database pengujian.
 10. Bagian pengujian diperbarui dengan 34 file aktual dan baseline 545 test lulus.
+
+## Ringkasan Revisi v1.5
+
+1. Menambahkan rencana arsitektur Hybrid AI Chatbot FR-11 s.d. FR-13: FAQ-first keyword/overlap, Gemini fallback, kategori K1-K7 tetap, dan Chat Log 90 hari.
+2. Menambahkan rencana route `/chatbot/faq`, `/chatbot/riwayat`, `/admin/chatbot/faq`, dan `/admin/chatbot/chat-log`; route `/chatbot/pesan` sudah ada sebagai proxy Gemini.
+3. Menambahkan rencana model `faqs` dan `chat_logs`, service `faq_service.py` dan `chat_log_service.py`, blueprint `chatbot_admin.py`, serta migrasi `0004_hybrid_chatbot.py`.
+4. Menegaskan tidak ada dependency baru: transport Gemini memakai `urllib` dan pencocokan FAQ memakai Python standar.
+5. Mencatat `GEMINI_API_KEY`/`GEMINI_MODEL` sebagai variabel yang sudah dibaca kode tetapi belum ada di `.env.example`, serta status TBD model/kuota.
+6. Menambahkan matriks akses Chat Log/FAQ, pengujian yang direncanakan, dan batasan implementasi aktual.
+7. Mencatat `test_chatbot.py` sebagai file chatbot aktual di luar baseline 34 file/545 test.
+
+## Ringkasan Revisi v1.6
+
+1. Memfinalkan parameter Hybrid AI Chatbot: threshold FAQ 0,60, minimal 2 token, margin 0,10, exact keyword prioritas, dan kategori membatasi pencarian.
+2. Menetapkan cleanup retensi via Railway Cron harian 18:15 UTC, hard delete batch 500-1000, dan filter baca 90 hari.
+3. Menetapkan Gemini Flash-Lite, output 512 token, timeout 12 detik, 300 request/hari, retry terbatas, dan tier berbayar untuk data nyata.
+4. Menetapkan identitas Chat Log Admin: username di daftar, full name+username di detail, tanpa kontak/token.
+5. Menetapkan batas pesan 1000, history 6x1500, body 16 KB, FAQ 200/1000/500, dan Chat Log 1000/2000.
+6. Mencatat konstanta kode aktual 2048/10/4000 sebagai utang implementasi F9-04 pada revisi tersebut, bukan nilai final.
+
+## Ringkasan Revisi v1.7
+
+1. Menyelaraskan bagian route, service, dan struktur chatbot dengan implementasi aktual: FAQ publik, Riwayat Chat Pelapor, pengelolaan FAQ Admin, Chat Log Admin, dan endpoint status FAQ idempotent.
+2. Menandai model, service, route, template, dan migrasi chatbot sebagai sudah ada, bukan rencana.
+3. Mencatat konstanta aktual `MAX_OUTPUT_TOKENS=512`, `MAX_HISTORY_ITEMS=6`, `MAX_HISTORY_ITEM_LENGTH=1500`, konteks 50 kandidat FAQ dan maksimal 3 prompt, serta command `purge-chat-logs` yang tersedia.
+4. Mencatat bahwa provisioning Railway Cron dan bukti eksekusi retensi belum dilakukan.

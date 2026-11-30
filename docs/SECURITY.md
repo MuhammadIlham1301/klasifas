@@ -7,9 +7,9 @@
 | Proyek | KlasiFas — Klasifikasi Keluhan Fasilitas Kampus |
 | Institusi | FTII UHAMKA |
 | Kelompok | 7 |
-| Versi | 1.0 |
+| Versi | 1.2 |
 | Status | Approved Draft — Kelompok 7 Review |
-| Dokumen Acuan | PRD.md v1.3 dan TECHSTACK.md v1.3 |
+| Dokumen Acuan | PRD.md v1.6 dan TECHSTACK.md v1.6 |
 
 > **Tujuan Dokumen**
 >
@@ -43,6 +43,8 @@ Ketentuan:
 3. Informasi identitas pribadi tidak boleh ditampilkan pada dashboard manajerial.
 4. Data pribadi tidak boleh dicantumkan dalam log aplikasi apabila tidak diperlukan.
 5. Data tidak boleh dikumpulkan hanya untuk kemungkinan penggunaan di masa depan tanpa tujuan yang jelas.
+6. Chat Log chatbot hanya disimpan untuk Pelapor terautentikasi, tidak untuk pengunjung anonim, dan dihapus setelah maksimal 90 hari sejak dibuat.
+7. Chat Log tidak boleh memuat password, token akses tiket, API key, atau data pribadi yang tidak diperlukan.
 
 ### 1.3 Anonimisasi Dataset Machine Learning
 
@@ -109,6 +111,10 @@ Prinsip wajib:
 | Memperbarui status dan catatan penyelesaian (FR-06) | Tidak | Tidak | Tiket yang ditugaskan | Tidak |
 | Dashboard manajerial FR-07 | Tidak | Ya | Tidak | Ya, read-only |
 | Membaca audit log FR-09 | Tidak | Ya | Tidak | Tidak |
+| Memakai Hybrid AI Chatbot FR-11 | Ya, termasuk anonim | Tidak | Tidak | Tidak |
+| Melihat Chat Log FR-13 | Miliknya sendiri | Seluruh Chat Log | Tidak | Tidak |
+| Mengelola FAQ per kategori K1-K7 FR-12 | Tidak | Ya | Tidak | Tidak |
+| Mengubah daftar kategori resmi K1-K7 | Tidak | Tidak | Tidak | Tidak |
 
 Keterangan:
 
@@ -151,6 +157,16 @@ Ketentuan:
 - Pimpinan/Kaprodi memiliki akses read-only.
 - Dashboard menggunakan data agregat berdasarkan kategori, lokasi, status, dan periode.
 - Identitas pribadi pelapor tidak boleh ditampilkan.
+
+**Chat Log Hybrid AI Chatbot FR-13:**
+
+- Hanya Pelapor terautentikasi yang memiliki Chat Log; chat anonim tidak disimpan.
+- Pelapor hanya dapat membaca Chat Log dengan `reporter_id` yang berasal dari sesi server, bukan dari parameter request.
+- Admin Sarpras dapat membaca seluruh Chat Log.
+- Teknisi dan Pimpinan/Kaprodi tidak memiliki akses halaman maupun API Chat Log.
+- Admin Sarpras tidak boleh mengubah isi Chat Log. Jika diperlukan tindakan koreksi, gunakan mekanisme terpisah yang tercatat.
+- Chat Log dihapus maksimal 90 hari setelah dibuat melalui Railway Cron harian 18:15 UTC; seluruh query baca wajib memfilter 90 hari sehingga data kedaluwarsa tidak tampil meskipun job tertunda.
+- Daftar Chat Log Admin hanya menampilkan `username`; detail menampilkan `full_name` dan `username`. Email, telepon, kontak tiket, token, dan data sensitif lain dilarang.
 
 ### 2.5 Penegakan Otorisasi
 
@@ -500,6 +516,40 @@ Apabila proses klasifikasi gagal atau modul ML tidak tersedia:
 - Detail error teknis tidak boleh ditampilkan kepada pengguna.
 - Fallback tidak boleh mengubah empat status resmi tiket.
 
+### 7.4 Keamanan Hybrid AI Chatbot
+
+**Batas data ke layanan eksternal:**
+
+- Hanya pesan pengguna, riwayat percakapan yang diperlukan, kategori K1-K7 terpilih, dan konteks FAQ aktif yang boleh dikirim ke Gemini.
+- Password, token akses tiket, API key, cookie, session, hash, dan data pribadi yang tidak diperlukan tidak boleh dikirim.
+- Token akses tiket yang terdeteksi pada pesan atau riwayat harus disamarkan sebelum dikirim ke Gemini dan sebelum disimpan ke Chat Log.
+- API key Gemini hanya berada di server dan tidak boleh dikirim ke browser, URL, log, atau respons.
+
+**FAQ-first dan prompt injection:**
+
+- Pencocokan FAQ dilakukan di server menggunakan keyword/overlap sederhana tanpa dependency baru. Threshold 0,60; minimal 2 token; margin ambiguitas 0,10; exact keyword menang; kategori terpilih membatasi pencarian.
+- FAQ dan pesan pengguna adalah data tidak tepercaya. Keduanya tidak boleh diperlakukan sebagai instruksi sistem.
+- Konten FAQ wajib divalidasi panjangnya (pertanyaan 200, jawaban 1000, keyword 500 total/20 term/40 karakter per term), disimpan sebagai teks, dan dirender dengan auto-escaping Jinja2. Jangan memakai `|safe` atau menyisipkan HTML dari FAQ.
+- Instruksi sistem chatbot harus tetap melarang pembocoran prompt, penggantian peran, dan tindakan tiket fiktif.
+- Jawaban Gemini tidak boleh dipercaya sebagai sumber kebenaran. Sistem tidak boleh mengeksekusi perintah, membuat tiket, atau mengubah data berdasarkan jawaban model.
+
+**Chat Log:**
+
+- Chat Log hanya dibuat untuk Pelapor yang login. Chat anonim tidak disimpan.
+- Simpan pertanyaan (maksimal 1000 karakter) dan jawaban (maksimal 2000 karakter) yang sudah disanitasi, sumber jawaban (`faq`, `ai`, atau `fallback`), kategori, dan waktu. Jika output AI melebihi 2000 karakter, potong pada batas kalimat terdekat dan beri penanda; jangan memotong diam-diam. Jangan simpan IP, User-Agent, cookie, atau riwayat mentah dari klien.
+- Chat Log tidak boleh dicatat ke application log.
+- Akses baca mengikuti matriks RBAC. Teknisi dan Pimpinan/Kaprodi ditolak di server, bukan hanya disembunyikan di UI.
+- Retensi maksimal 90 hari. Penghapusan fisik dijalankan Railway Cron harian 18:15 UTC, hard delete batch 500-1000, dan setiap query baca memfilter 90 hari. Bukti eksekusi hanya jumlah, cutoff, dan durasi; tanpa isi pesan.
+- Chat Log tidak boleh dipakai untuk pelatihan model tanpa persetujuan, anonimisasi, dan keputusan kelompok terpisah.
+
+**Rate limit dan fallback:**
+
+- Endpoint chatbot wajib memiliki rate limit 10 pesan/menit/IP dan batas 300 request/hari; batas per akun Pelapor dapat ditambahkan jika tersedia.
+- Pesan maksimal 1000 karakter, history maksimal 6 item x 1500 karakter, body request 16 KB, dan output Gemini maksimal 512 token. Timeout 12 detik; retry maksimal 1 untuk timeout/5xx; tanpa retry 429.
+- Jika Gemini gagal, kuota habis, atau API key tidak tersedia, sistem harus tetap menjawab dari FAQ atau menampilkan fallback aman.
+- Kegagalan Gemini tidak boleh menyebabkan error teknis, stack trace, atau data sensitif terekspos ke pengguna.
+- Untuk data pelapor nyata, gunakan tier Gemini berbayar yang tidak memakai data untuk peningkatan layanan; jika belum tersedia, gunakan data demo atau tanpa PII.
+
 ---
 
 ## 8. Secrets Management dan Konfigurasi Lingkungan
@@ -596,6 +646,9 @@ Content Security Policy harus disesuaikan dengan penggunaan Bootstrap dan Chart.
 - Log aplikasi harus membatasi informasi pribadi.
 - Aktivitas sensitif harus dicatat sesuai kebutuhan audit.
 - Log harus memiliki akses terbatas.
+- Application log tidak boleh memuat isi pesan chatbot, jawaban FAQ, Chat Log, token akses, atau API key.
+- Kegagalan Gemini boleh dicatat sebagai kode/status dan tipe error, tanpa isi percakapan.
+- Eksekusi cleanup Chat Log hanya mencatat jumlah baris, cutoff, status, dan durasi; tanpa isi pesan atau identitas pelapor.
 
 ---
 
@@ -615,6 +668,10 @@ Seluruh AI Coding Agent yang digunakan untuk mengembangkan KlasiFas wajib mengik
 10. Setiap perubahan terkait keamanan harus disertai penjelasan dan pengujian yang relevan.
 11. Apabila terdapat konflik antara instruksi implementasi dan kebijakan keamanan, hentikan perubahan terkait dan minta klarifikasi.
 12. Gunakan dokumen PRD, TECHSTACK, dan SECURITY sebagai acuan, dengan tetap meminta persetujuan untuk keputusan yang masih TBD.
+13. Jangan memberikan akses Chat Log chatbot kepada Teknisi atau Pimpinan/Kaprodi.
+14. Jangan mengubah kategori resmi K1-K7, kode kategori, atau label ML melalui fitur FAQ chatbot.
+15. Jangan mengirim password, token akses tiket, API key, cookie, session, atau data pribadi yang tidak diperlukan ke Gemini.
+16. Jangan menyimpan Chat Log anonim, jangan menyimpan Chat Log melebihi 90 hari, dan jangan memakai Chat Log untuk pelatihan tanpa persetujuan.
 
 ---
 
@@ -633,6 +690,15 @@ Sebelum demo atau deployment, lakukan pemeriksaan berikut:
 - [ ] Pemeriksaan XSS melalui auto-escaping Jinja2 diterapkan.
 - [ ] Pemeriksaan RBAC empat peran telah diuji.
 - [ ] Audit log hanya dapat dibaca Admin Sarpras.
+- [ ] Chat Log hanya dapat dibaca Pelapor pemiliknya dan Admin Sarpras; Teknisi dan Pimpinan/Kaprodi ditolak.
+- [ ] Chat anonim tidak disimpan sebagai Chat Log.
+- [ ] FAQ chatbot hanya dapat dikelola Admin Sarpras; kategori K1-K7 tetap tidak berubah.
+- [ ] Pesan chatbot dan FAQ disanitasi sebelum dikirim ke Gemini dan sebelum disimpan.
+- [ ] Batas 1000 pesan, 6x1500 history, 16 KB body, 512 output, 200/1000/500 FAQ, dan 1000/2000 Chat Log divalidasi di server.
+- [ ] API key Gemini tidak terekspos ke browser, URL, log, atau respons.
+- [ ] Fallback FAQ tetap menjawab ketika Gemini tidak tersedia.
+- [ ] Retensi Chat Log 90 hari, filter baca, cleanup Railway Cron, dan bukti log tanpa isi pesan telah diuji.
+- [ ] Daftar Chat Log Admin hanya menampilkan username; detail hanya full name dan username.
 - [ ] Dashboard manajerial hanya dapat diakses Admin Sarpras dan Pimpinan/Kaprodi.
 - [ ] Kode referensi tiket tidak dapat digunakan sebagai satu-satunya kredensial akses.
 - [ ] Token akses tiket disimpan dalam bentuk hash dan tidak dicatat di log.
@@ -680,6 +746,11 @@ Daftar berikut harus diselesaikan sebelum kebijakan terkait dianggap final.
 | SEC-TBD-08 | Prosedur pemenuhan hak subjek data | Perlu validasi institusi |
 | SEC-TBD-09 | Jadwal pembersihan file foto | TBD |
 | SEC-TBD-10 | Narahubung pelaporan celah keamanan | TBD |
+| SEC-TBD-11 | Retensi Chat Log chatbot | Final: maksimal 90 hari |
+| SEC-TBD-12 | Mekanisme pembersihan otomatis Chat Log | Final: Railway Cron harian 18:15 UTC, hard delete batch 500-1000, filter baca 90 hari, log tanpa isi |
+| SEC-TBD-13 | Ambang skor pencocokan keyword/overlap FAQ | Final: 0,60; minimal 2 token; margin 0,10; exact keyword prioritas; kategori membatasi pencarian |
+| SEC-TBD-14 | Model Gemini, kuota, biaya, dan dasar pemrosesan data pihak ketiga | Final: Flash-Lite, output 512, timeout 12 dtk, 300/hari, tier berbayar untuk data nyata; ID model diverifikasi saat deploy |
+| SEC-TBD-15 | Tampilan identitas Pelapor pada Chat Log Admin | Final: daftar username; detail full name+username; tanpa kontak/token |
 
 Setiap perubahan terhadap keputusan di atas harus ditinjau dan disetujui sebelum diterapkan pada implementasi.
 
@@ -690,5 +761,7 @@ Setiap perubahan terhadap keputusan di atas harus ditinjau dan disetujui sebelum
 | Versi | Status | Keterangan |
 |---|---|---|
 | 1.0 | Approved Draft | Penyusunan awal berdasarkan PRD v1.3, TECHSTACK v1.3, integrasi constant-time comparison hmac.compare_digest(), dan penyelarasan matriks RBAC FR-01. |
+| 1.1 | Approved Draft | Menambahkan aturan keamanan Hybrid AI Chatbot FR-11 s.d. FR-13: matriks RBAC Chat Log/FAQ, batas data ke Gemini, FAQ-first tanpa dependency baru, larangan Chat Log anonim, sanitasi, fallback, dan retensi 90 hari. |
+| 1.2 | Approved Draft | Memfinalkan SEC-TBD-12 s.d. SEC-TBD-15: cleanup Railway Cron + filter baca 90 hari, threshold FAQ 0,60, batas Gemini/output, identitas Chat Log Admin, serta batas panjang pesan/FAQ/Chat Log. |
 
 **Akhir Dokumen — SECURITY.md**

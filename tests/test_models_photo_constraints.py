@@ -20,7 +20,8 @@ from app.models import Base
 from app.models.ticket import PHOTO_MIME_CHECK_SQL, PHOTO_SIZE_CHECK_SQL
 
 VERSIONS_DIR = Path(__file__).resolve().parents[1] / "migrations" / "versions"
-MIGRATION_FILE = VERSIONS_DIR / "0003_add_ticket_photo_constraints.py"
+MIGRATION_FILE = VERSIONS_DIR / "0003_ticket_photo_constraints.py"
+ALIAS_MIGRATION_FILE = VERSIONS_DIR / "0003_add_ticket_photo_constraints.py"
 MAX_PHOTO_SIZE_BYTES = 3_145_728
 
 
@@ -117,22 +118,31 @@ def test_model_registers_photo_constraints_and_nullable_columns():
     assert tickets.columns["photo_mime_type"].nullable is True
 
 
-def _load_photo_migration():
-    spec = importlib.util.spec_from_file_location(
-        "0003_add_ticket_photo_constraints", MIGRATION_FILE
-    )
+def _load_migration(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
 def test_photo_migration_chain_and_sql_match_model():
-    migration = _load_photo_migration()
+    migration = _load_migration(
+        MIGRATION_FILE, "0003_ticket_photo_constraints"
+    )
 
-    assert migration.revision == "0003_add_ticket_photo_constraints"
+    assert migration.revision == "0003_ticket_photo_constraints"
     assert migration.down_revision == "0002_seed_categories"
     assert migration.PHOTO_SIZE_CHECK_SQL == PHOTO_SIZE_CHECK_SQL
     assert migration.PHOTO_MIME_CHECK_SQL == PHOTO_MIME_CHECK_SQL
+
+
+def test_photo_revision_alias_keeps_old_and_new_ids_compatible():
+    alias = _load_migration(
+        ALIAS_MIGRATION_FILE, "0003_add_ticket_photo_constraints"
+    )
+
+    assert alias.revision == "0003_add_ticket_photo_constraints"
+    assert alias.down_revision == "0003_ticket_photo_constraints"
 
 
 def test_photo_migration_is_self_contained_and_names_constraints():
@@ -145,3 +155,11 @@ def test_photo_migration_is_self_contained_and_names_constraints():
     assert "UPDATE tickets SET photo_mime_type = NULL" in text
     assert "op.create_check_constraint(" in text
     assert "op.drop_constraint(" in text
+
+
+def test_photo_revision_alias_is_noop():
+    text = ALIAS_MIGRATION_FILE.read_text(encoding="utf-8")
+
+    assert "op.create_check_constraint(" not in text
+    assert "op.drop_constraint(" not in text
+    assert "UPDATE tickets SET" not in text

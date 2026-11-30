@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import category_badge, render_empty_state %}
+
+{% block title %}Kelola FAQ Chatbot — KlasiFas{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{{ url_for('admin.ticket_queue') }}" class="text-decoration-none">Antrean Sarpras</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Kelola FAQ Chatbot</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div class="kf-page-heading mb-0">
+        <p class="kf-page-heading__eyebrow mb-2">Portal Admin Sarpras</p>
+        <h1 class="kf-page-heading__title">Kelola FAQ Hybrid Chatbot</h1>
+        <p class="kf-page-heading__sub mb-0">
+            Atur pertanyaan dan jawaban resmi per kategori K1–K7 (FR-12). Kategori resmi bersifat tetap dan tidak dapat diubah dari halaman ini.
+        </p>
+    </div>
+    <a href="{{ url_for('chatbot_admin.faq_create') }}" class="btn btn-primary">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah FAQ
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm mb-4 kf-card-modern">
+    <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h6 fw-bold mb-0 text-dark">Filter Daftar FAQ</h2>
+        <span class="small text-secondary">Total: <strong>{{ pagination.total if pagination else faqs|length }}</strong> FAQ</span>
+    </div>
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('chatbot_admin.faq_list') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="filter_category" class="form-label small text-secondary mb-1">Kategori Resmi (K1–K7)</label>
+                <select class="form-select form-select-sm" id="filter_category" name="category_id">
+                    <option value="all" {{ 'selected' if not active_filters.category_id else '' }}>Semua Kategori</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.id }}" {{ 'selected' if active_filters.category_id|string == cat.id|string else '' }}>{{ cat.code }} - {{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="filter_status" class="form-label small text-secondary mb-1">Status</label>
+                <select class="form-select form-select-sm" id="filter_status" name="status">
+                    <option value="all" {{ 'selected' if active_filters.status in ['all', ''] else '' }}>Semua</option>
+                    <option value="active" {{ 'selected' if active_filters.status == 'active' else '' }}>Aktif</option>
+                    <option value="inactive" {{ 'selected' if active_filters.status == 'inactive' else '' }}>Nonaktif</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-4">
+                <label for="filter_keyword" class="form-label small text-secondary mb-1">Cari Pertanyaan / Keyword</label>
+                <input type="text" class="form-control form-control-sm" id="filter_keyword" name="keyword" maxlength="100" value="{{ active_filters.keyword or '' }}" placeholder="Misal: wifi, ac, lacak">
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Saring</button>
+                <a href="{{ url_for('chatbot_admin.faq_list') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if not faqs %}
+{{ render_empty_state(
+    icon='bi-question-circle',
+    title='Belum ada FAQ yang cocok',
+    message='Tambahkan FAQ baru atau kembalikan filter ke pengaturan awal.',
+    action_url=url_for('chatbot_admin.faq_list'),
+    action_text='Tampilkan Semua FAQ'
+) }}
+{% else %}
+<div class="d-lg-none vstack gap-3 mb-4">
+    {% for faq in faqs %}
+    <div class="card border-0 shadow-sm kf-card-modern">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                {{ category_badge(faq.category) }}
+                {% if faq.is_active %}
+                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle kf-badge-pill">Aktif</span>
+                {% else %}
+                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle kf-badge-pill">Nonaktif</span>
+                {% endif %}
+            </div>
+            <h3 class="h6 fw-semibold text-dark mb-1">{{ faq.question }}</h3>
+            <p class="small text-secondary mb-2">{{ faq.answer[:160] }}{% if faq.answer|length > 160 %}...{% endif %}</p>
+            <div class="small text-secondary mb-3">Urutan: <strong>{{ faq.sort_order }}</strong> &middot; Keyword: {{ faq.keywords or '-' }}</div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('chatbot_admin.faq_edit', faq_id=faq.id) }}" class="btn btn-sm btn-outline-primary flex-grow-1">Ubah</a>
+                {% if faq.is_active %}
+                <button type="button" class="btn btn-sm btn-outline-danger flex-grow-1" data-bs-toggle="modal" data-bs-target="#deactivate-faq-modal-{{ faq.id }}">
+                    Nonaktifkan
+                </button>
+                {% else %}
+                <form method="POST" action="{{ url_for('chatbot_admin.faq_set_status', faq_id=faq.id) }}" class="flex-grow-1">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="is_active" value="1">
+                    <button type="submit" class="btn btn-sm btn-outline-success w-100">Aktifkan</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card border-0 shadow-sm d-none d-lg-block mb-4 kf-card-modern">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small kf-table-dense">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Kategori</th>
+                        <th scope="col">Pertanyaan &amp; Keyword</th>
+                        <th scope="col">Ringkasan Jawaban</th>
+                        <th scope="col">Urutan</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="text-end">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for faq in faqs %}
+                    <tr>
+                        <td class="text-nowrap">{{ category_badge(faq.category) }}</td>
+                        <td>
+                            <div class="fw-semibold text-dark">{{ faq.question }}</div>
+                            <div class="text-secondary">{{ faq.keywords or '-' }}</div>
+                        </td>
+                        <td class="text-secondary">{{ faq.answer[:120] }}{% if faq.answer|length > 120 %}...{% endif %}</td>
+                        <td>{{ faq.sort_order }}</td>
+                        <td>
+                            {% if faq.is_active %}
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle kf-badge-pill">Aktif</span>
+                            {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle kf-badge-pill">Nonaktif</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ url_for('chatbot_admin.faq_edit', faq_id=faq.id) }}" class="btn btn-sm btn-outline-primary me-1">Ubah</a>
+                            {% if faq.is_active %}
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deactivate-faq-modal-{{ faq.id }}">
+                                Nonaktifkan
+                            </button>
+                            {% else %}
+                            <form method="POST" action="{{ url_for('chatbot_admin.faq_set_status', faq_id=faq.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="is_active" value="1">
+                                <button type="submit" class="btn btn-sm btn-outline-success">Aktifkan</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% for faq in faqs if faq.is_active %}
+<div class="modal fade" id="deactivate-faq-modal-{{ faq.id }}" tabindex="-1" aria-labelledby="deactivate-faq-title-{{ faq.id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title h6 fw-bold mb-0" id="deactivate-faq-title-{{ faq.id }}">Konfirmasi Nonaktifkan FAQ</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body small text-dark">
+                Nonaktifkan FAQ <strong>{{ faq.question }}</strong>? FAQ yang dinonaktifkan tidak akan dipakai chatbot, namun riwayat Chat Log lama tetap terjaga.
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                <form method="POST" action="{{ url_for('chatbot_admin.faq_set_status', faq_id=faq.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="is_active" value="0">
+                    <button type="submit" class="btn btn-sm btn-danger">Ya, Nonaktifkan</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+{% if pagination and pagination.pages > 1 %}
+<nav aria-label="Paginasi Daftar FAQ" class="mt-3">
+    <ul class="pagination pagination-sm justify-content-center mb-0">
+        <li class="page-item {{ 'disabled' if not pagination.has_prev else '' }}">
+            {% if pagination.has_prev %}
+            <a class="page-link" href="{{ url_for('chatbot_admin.faq_list', page=pagination.prev_num, category_id=active_filters.category_id, status=active_filters.status, keyword=active_filters.keyword, per_page=active_filters.per_page) }}">Sebelumnya</a>
+            {% else %}
+            <span class="page-link">Sebelumnya</span>
+            {% endif %}
+        </li>
+        {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+            {% if p %}
+                {% if p == pagination.page %}
+                <li class="page-item active" aria-current="page"><span class="page-link">{{ p }}</span></li>
+                {% else %}
+                <li class="page-item"><a class="page-link" href="{{ url_for('chatbot_admin.faq_list', page=p, category_id=active_filters.category_id, status=active_filters.status, keyword=active_filters.keyword, per_page=active_filters.per_page) }}">{{ p }}</a></li>
+                {% endif %}
+            {% else %}
+                <li class="page-item disabled"><span class="page-link">...</span></li>
+            {% endif %}
+        {% endfor %}
+        <li class="page-item {{ 'disabled' if not pagination.has_next else '' }}">
+            {% if pagination.has_next %}
+            <a class="page-link" href="{{ url_for('chatbot_admin.faq_list', page=pagination.next_num, category_id=active_filters.category_id, status=active_filters.status, keyword=active_filters.keyword, per_page=active_filters.per_page) }}">Berikutnya</a>
+            {% else %}
+            <span class="page-link">Berikutnya</span>
+            {% endif %}
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endif %}
+{% endblock %}

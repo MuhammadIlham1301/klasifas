@@ -66,7 +66,7 @@ Karena itu:
 Untuk pekerjaan dokumentasi, jelaskan dokumen dan bagian yang akan diubah terlebih dahulu. Jangan mengubah kode aplikasi sebagai bagian dari task dokumentasi.
 ## 7. Core Product Rules
 
-- Pertahankan sepuluh kebutuhan fungsional FR-01 sampai FR-10 sesuai `docs/PRD.md`.
+- Pertahankan tiga belas kebutuhan fungsional FR-01 sampai FR-13 sesuai `docs/PRD.md`: FR-01 sampai FR-10 untuk alur tiket, serta FR-11 Hybrid AI Chatbot, FR-12 Pengelolaan FAQ, dan FR-13 Chat Log.
 - Gunakan tujuh kategori resmi: ruang kelas dan perabot; laboratorium dan perangkat; jaringan dan internet; kebersihan dan sanitasi; listrik, AC, dan penerangan; keamanan, parkir, dan akses; serta lainnya.
 - Status tiket resmi hanya: `Baru`, `Terverifikasi`, `Diproses`, dan `Selesai`.
 - Penugasan teknisi merupakan atribut penugasan, bukan status tiket.

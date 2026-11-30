@@ -11,6 +11,13 @@ from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models.user import User
+from app.services.chat_log_service import (
+    CHAT_LOG_RETENTION_DAYS,
+    DEFAULT_PURGE_BATCH_SIZE,
+    MAX_PURGE_BATCH_SIZE,
+    MIN_PURGE_BATCH_SIZE,
+    purge_expired_chat_logs,
+)
 from app.utils.decorators import REPORTER_ROLE, STAFF_ROLES
 from app.utils.password import hash_password
 
@@ -119,7 +126,46 @@ def create_reporter(username: str, full_name: str) -> None:
     )
 
 
+@click.command("purge-chat-logs")
+@click.option(
+    "--batch-size",
+    default=DEFAULT_PURGE_BATCH_SIZE,
+    type=int,
+    show_default=True,
+    help="Jumlah baris maksimum per batch penghapusan (1-1000).",
+)
+@click.option(
+    "--retention-days",
+    default=CHAT_LOG_RETENTION_DAYS,
+    type=int,
+    show_default=True,
+    help="Masa retensi maksimum dalam hari.",
+)
+def purge_chat_logs(batch_size: int, retention_days: int) -> None:
+    """Hapus fisik Chat Log yang melewati masa retensi 90 hari secara bertahap."""
+    if batch_size < MIN_PURGE_BATCH_SIZE or batch_size > MAX_PURGE_BATCH_SIZE:
+        raise click.ClickException(
+            f"Batch size harus antara {MIN_PURGE_BATCH_SIZE} sampai {MAX_PURGE_BATCH_SIZE}."
+        )
+    if retention_days < 1 or retention_days > CHAT_LOG_RETENTION_DAYS:
+        raise click.ClickException(
+            f"Retention days harus antara 1 sampai {CHAT_LOG_RETENTION_DAYS} hari."
+        )
+
+    summary = purge_expired_chat_logs(
+        batch_size=batch_size, retention_days=retention_days
+    )
+    click.echo(
+        "purge-chat-logs selesai: "
+        f"deleted={summary['deleted_count']} "
+        f"cutoff={summary['cutoff']} "
+        f"batches={summary['batches']} "
+        f"duration_ms={summary['duration_ms']}"
+    )
+
+
 def register_cli(app) -> None:
     """Daftarkan perintah CLI KlasiFas pada instance aplikasi Flask."""
     app.cli.add_command(create_staff)
     app.cli.add_command(create_reporter)
+    app.cli.add_command(purge_chat_logs)

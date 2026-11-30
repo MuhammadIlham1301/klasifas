@@ -7,6 +7,8 @@ from app.config import get_config_class
 from app.extensions import db, migrate, csrf
 from app.routes.admin import admin_bp
 from app.routes.auth import auth_bp
+from app.routes.chatbot import chatbot_bp
+from app.routes.chatbot_admin import chatbot_admin_bp
 from app.routes.dashboard import dashboard_bp
 from app.routes.report import report_bp
 from app.routes.technician import technician_bp
@@ -59,6 +61,8 @@ def create_app(config_name=None):
     app.register_blueprint(report_bp)
     app.register_blueprint(technician_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(chatbot_bp)
+    app.register_blueprint(chatbot_admin_bp)
 
     # 6b. Favicon root: arahkan /favicon.ico ke aset SVG lokal (menghindari 404)
     @app.get("/favicon.ico")

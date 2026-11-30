@@ -7,7 +7,7 @@
 **Fakultas:** Fakultas Teknologi Industri dan Informatika (FTII)  
 **Kelompok:** 7  
 **Status:** Approved Draft — Kelompok 7 Review  
-**Versi:** 1.4
+**Versi:** 1.6
 
 ---
 
@@ -71,9 +71,9 @@ Pengelolaan keluhan fasilitas di lingkungan kampus saat ini berpotensi menghadap
 
 ## 5. Core Features
 
-### 5.1 Tabel Kebutuhan Fungsional Definitif (FR-01 s.d. FR-10)
+### 5.1 Tabel Kebutuhan Fungsional Definitif (FR-01 s.d. FR-13)
 
-Mengacu langsung pada dokumen resmi Pertemuan 6 (Halaman 4) dengan penegasan operasional:
+Mengacu langsung pada dokumen resmi Pertemuan 6 (Halaman 4) dengan penegasan operasional. FR-11 s.d. FR-13 merupakan keputusan fitur tambahan yang disetujui untuk Hybrid AI Chatbot dan tidak mengubah FR-01 s.d. FR-10:
 
 | ID | Kebutuhan Fungsional | Aktor Terkait | Kriteria Penerimaan Awal (Dapat Diuji) |
 |:---:|:---|:---:|:---|
@@ -87,6 +87,9 @@ Mengacu langsung pada dokumen resmi Pertemuan 6 (Halaman 4) dengan penegasan ope
 | **FR-08** | Sistem menyediakan pencarian/filter tiket operasional pada antrean Admin Sarpras. | Admin Sarpras | Pencarian dan filter pada `/admin/tiket` menggunakan tujuh parameter (`keyword`, `status`, `category_id`, `floor_number`, `room_name`, `date_from`, `date_to`) dan hasilnya tampil presisi; Pimpinan/Kaprodi tidak memiliki akses FR-08 dan hanya menggunakan dashboard agregat FR-07 (terpisah dari fitur ekspor). |
 | **FR-09** | Sistem mencatat perubahan penting pada kategori dan status untuk mendukung penelusuran. | Admin Sarpras (Pembaca Hak Akses), Teknisi (Aktor Tercatat) | Riwayat perubahan (siapa pengguna, waktu perubahan, nilai sebelum dan sesudah) tersimpan dalam log audit operasional; hanya Admin Sarpras yang memiliki hak akses membaca log audit tersebut. |
 | **FR-10** | Sistem menampilkan pesan yang sesuai jika model tidak tersedia atau prediksi tidak dapat dihasilkan. | Admin Sarpras, Pelapor | Laporan tetap tersimpan utuh di basis data dan dapat diproses verifikasinya secara manual tanpa kehilangan data keluhan. |
+| **FR-11** | Sistem menyediakan Hybrid AI Chatbot berbasis kategori K1-K7 untuk FAQ dan pertanyaan bebas Pelapor. | Pelapor | Jawaban FAQ dicari lebih dahulu menggunakan pencocokan keyword/overlap tanpa dependency baru; threshold 0,60, minimal 2 token, margin ambiguitas 0,10, exact keyword prioritas; Gemini hanya fallback. Chat anonim diizinkan tetapi riwayatnya tidak disimpan. |
+| **FR-12** | Admin Sarpras dapat mengelola FAQ per kategori K1-K7. | Admin Sarpras | Admin dapat membuat, mengubah, menonaktifkan, dan mengurutkan FAQ pada kategori K1-K7. Kategori resmi K1-K7 tidak dapat ditambah, diubah kodenya, atau dihapus. |
+| **FR-13** | Sistem menyimpan Chat Log untuk Pelapor terautentikasi dan menyediakan akses baca sesuai peran. | Pelapor, Admin Sarpras | Pelapor hanya dapat membaca Chat Log miliknya; Admin Sarpras dapat membaca seluruh Chat Log; Teknisi dan Pimpinan/Kaprodi tidak memiliki akses. Chat Log disimpan maksimal 90 hari; pertanyaan maksimal 1000 karakter dan jawaban maksimal 2000 karakter. |
 
 ---
 
@@ -177,6 +180,39 @@ Tahapan pipeline NLP teks keluhan:
 * Jika modul Machine Learning mengalami kegagalan proses atau service tidak aktif, sistem tetap menyimpan data laporan secara aman di basis data.
 * Sistem menampilkan pesan informatif kepada pengguna dan laporan dialihkan ke antrean verifikasi manual oleh Admin Sarpras tanpa ada data yang hilang.
 
+#### L. Hybrid AI Chatbot Berbasis Kategori (FR-11 s.d. FR-13)
+
+**Tujuan:** membantu Pelapor memahami cara memakai KlasiFas, memilih kategori K1-K7, dan menyusun pertanyaan atau deskripsi keluhan tanpa menggantikan alur tiket resmi.
+
+**Keputusan fitur yang mengikat:**
+
+1. **FAQ-first, Gemini fallback.** Sistem mencocokkan pertanyaan dengan FAQ aktif terlebih dahulu menggunakan keyword/overlap sederhana di sisi server. Tidak ada dependency baru, tidak ada vector database, dan tidak ada embedding service. Gemini hanya dipanggil jika tidak ada FAQ yang cocok, skor kecocokan di bawah 0,60, atau hasil ambigu dengan margin kurang dari 0,10.
+2. **Kategori tetap K1-K7.** Chatbot memakai tujuh kategori resmi yang sama dengan klasifikasi tiket. Kategori tidak boleh ditambah, diubah, digabung, atau dihapus oleh Admin melalui fitur chatbot.
+3. **Admin hanya mengelola FAQ per kategori.** Admin Sarpras dapat membuat, mengubah, menonaktifkan, dan mengurutkan FAQ pada kategori K1-K7. Admin tidak mengelola kategori resmi.
+4. **Chat anonim diizinkan tanpa riwayat.** Pengunjung anonim dapat memakai chatbot, tetapi pertanyaan dan jawabannya tidak disimpan sebagai Chat Log. Riwayat hanya disimpan untuk Pelapor yang login.
+5. **Kepemilikan Chat Log.** Pelapor hanya dapat membaca Chat Log miliknya sendiri. Admin Sarpras dapat membaca seluruh Chat Log. Teknisi dan Pimpinan/Kaprodi tidak memiliki akses ke Chat Log, baik halaman maupun API.
+6. **Retensi 90 hari.** Chat Log disimpan maksimal 90 hari sejak dibuat, lalu dihapus. Penghapusan fisik dijalankan Railway Cron harian pukul 18:15 UTC (01:15 WIB); seluruh query baca wajib memfilter 90 hari sehingga data kedaluwarsa tidak pernah ditampilkan meskipun job tertunda.
+7. **Batas data ke pihak ketiga.** Hanya pesan pengguna, riwayat percakapan yang diperlukan, kategori terpilih, dan konteks FAQ yang boleh dikirim ke Gemini. Token akses tiket, password, kredensial, dan data pribadi yang tidak diperlukan harus disamarkan atau tidak dikirim.
+8. **Bukan pembuat tiket.** Chatbot tidak dapat membuat, mengubah, memverifikasi, menugaskan, atau menutup tiket. Jawaban chatbot bersifat informatif dan tidak menggantikan verifikasi Admin Sarpras.
+9. **Fallback aman.** Jika Gemini tidak tersedia, kuota habis, atau API key tidak disetel, chatbot tetap dapat menjawab dari FAQ. Jika FAQ juga tidak cocok, sistem menampilkan pesan fallback dan mengarahkan Pelapor ke formulir laporan atau Admin Sarpras.
+
+**Parameter final TBD-10 s.d. TBD-14:**
+
+- **FAQ matching:** threshold 0,60; minimal 2 token konten; margin ambiguitas 0,10; exact keyword phrase menang; kategori terpilih membatasi pencarian; skor ambigu memakai Gemini.
+- **Cleanup retensi:** Railway Cron harian `15 18 * * *` UTC; hard delete batch 500-1000; filter baca 90 hari; bukti log hanya jumlah, cutoff, dan durasi.
+- **Gemini:** kelas Flash-Lite; ID model diverifikasi di akun dan disimpan di `GEMINI_MODEL`; output 512 token; temperature 0,2-0,3; timeout 12 detik; maksimal 300 request/hari; tanpa retry 429.
+- **Identitas Chat Log Admin:** daftar hanya `username`; detail `full_name` dan `username`; tanpa email, telepon, kontak tiket, atau token.
+- **Batas panjang:** pesan 1000 karakter; history 6 item x 1500 karakter; FAQ pertanyaan 200, jawaban 1000, keyword 500 total/20 term/40 karakter; Chat Log pertanyaan 1000 dan jawaban 2000; body request 16 KB. Jawaban AI yang melebihi 2000 karakter dipotong pada batas kalimat dan diberi penanda, bukan dipotong diam-diam.
+
+**Batas akses ringkas:**
+
+| Kemampuan | Pelapor | Admin Sarpras | Teknisi | Pimpinan/Kaprodi |
+|---|---|---|---|---|
+| Chat FAQ dan pertanyaan bebas | Ya | Tidak | Tidak | Tidak |
+| Riwayat chat tersimpan | Miliknya, jika login | Semua | Tidak | Tidak |
+| Kelola FAQ per K1-K7 | Tidak | Ya | Tidak | Tidak |
+| Baca Chat Log | Miliknya | Semua | Tidak | Tidak |
+
 ---
 
 ## 6. Out of Scope
@@ -221,7 +257,7 @@ Fitur dan batasan berikut **secara tegas tidak termasuk** dalam ruang lingkup pr
 |---|:---:|---|
 | **Waktu Inferensi Model** | $\le 2$ detik / keluhan | Diukur saat proses inferensi teks keluhan tunggal. |
 | **Waktu Pemuatan Dasbor** | $\le 3$ detik | Diuji pada beban data uji $\pm 1.000$ baris data keluhan di basis data. |
-| **Kelulusan Uji Fungsional** | $100\%$ | Seluruh skenario pengujian *black-box* fungsi utama (FR-01 s.d. FR-10) lulus uji. |
+| **Kelulusan Uji Fungsional** | $100\%$ | Seluruh skenario pengujian *black-box* fungsi utama (FR-01 s.d. FR-13) lulus uji. |
 | **Skor Kebergunaan (SUS)** | $\ge 68$ (*Above Average*) | Pengujian System Usability Scale (kuesioner 10 butir) kepada minimal 10 responden perwakilan (pelapor dan staf sarpras). |
 
 ---
@@ -232,25 +268,31 @@ Fitur dan batasan berikut **secara tegas tidak termasuk** dalam ruang lingkup pr
 * **Prinsip Minimisasi Data:** Data identitas pelapor (nama, kontak) bersifat opsional saat pengisian formulir keluhan.
 * **Anonimisasi Dataset Latih:** Identitas pribadi pelapor wajib disamarkan atau dihapus secara permanen sebelum data keluhan digunakan sebagai dataset pelatihan model Machine Learning.
 * **Perlindungan Akses Dasbor:** Dasbor bersifat internal bagi pengguna manajerial berwenang dan **tidak menampilkan identitas pribadi pelapor** dalam visualisasi ringkasan.
+* **Retensi Chat Log:** Chat Log hanya disimpan untuk Pelapor yang login, tidak untuk pengunjung anonim, dihapus maksimal 90 hari setelah dibuat, dan tidak dipakai untuk pelatihan model tanpa persetujuan serta anonimisasi.
 
 ### 8.2 Autentikasi, Pembatasan Hak Akses (RBAC), dan Pengamanan Pelacakan Tiket
 * Pembatasan hak akses berbasis peran secara tegas di sisi server:
-  * *Pelapor:* Mengisi formulir pelaporan; dapat login dengan akun pelapor yang dibuat operator untuk menautkan laporan ke akunnya; memantau status laporannya sendiri via nomor/kode laporan dan token akses.
-  * *Admin Sarpras:* Akses penuh verifikasi kategori, penugasan teknisi, manajemen data master, pencarian/filter, membaca log audit (FR-09), dan ekspor ringkasan laporan.
-  * *Teknisi:* Akses terbatas hanya pada daftar tugas penanganan yang diberikan kepadanya dan pembaruan status pengerjaan sesuai aturan transisi yang divalidasi. Teknisi **tidak memiliki hak akses** ke dasbor analitik eksekutif dan **tidak memiliki hak akses** membaca log audit sistem.
-  * *Pimpinan Fakultas / Kaprodi:* Akses baca (*read-only*) terhadap statistik agregat dasbor pemantauan internal (FR-07). Tidak memiliki akses pencarian/filter tiket individual (FR-08) atau data tiket operasional.
+  * *Pelapor:* Mengisi formulir pelaporan; dapat login dengan akun pelapor yang dibuat operator untuk menautkan laporan ke akunnya; memantau status laporannya sendiri via nomor/kode laporan dan token akses; memakai Hybrid AI Chatbot dan hanya dapat membaca Chat Log miliknya sendiri.
+  * *Admin Sarpras:* Akses penuh verifikasi kategori, penugasan teknisi, pencarian/filter, membaca log audit (FR-09), dan ekspor ringkasan laporan. Admin juga mengelola FAQ chatbot per kategori K1-K7 dan dapat membaca seluruh Chat Log. Admin **tidak mengubah daftar kategori resmi K1-K7** melalui fitur chatbot.
+  * *Teknisi:* Akses terbatas hanya pada daftar tugas penanganan yang diberikan kepadanya dan pembaruan status pengerjaan sesuai aturan transisi yang divalidasi. Teknisi **tidak memiliki hak akses** ke dasbor analitik eksekutif, **tidak memiliki hak akses** membaca log audit sistem, dan **tidak memiliki hak akses** ke Chat Log chatbot.
+  * *Pimpinan Fakultas / Kaprodi:* Akses baca (*read-only*) terhadap statistik agregat dasbor pemantauan internal (FR-07). Tidak memiliki akses pencarian/filter tiket individual (FR-08), data tiket operasional, maupun Chat Log chatbot.
 * **Pelacakan Tanpa Login:** Pelacakan mandiri tanpa login tetap tersedia dan wajib diamankan dengan kode laporan acak unik (*cryptographically secure/unguessable token*) dan perlindungan pembatasan frekuensi percobaan (*rate limiting*) untuk mencegah serangan penelusuran tiket (*brute-force enumeration*) oleh pihak luar.
 * **Penyimpanan Kredensial:** Kata sandi pengguna terdaftar (Pelapor, Admin, Teknisi, Pimpinan) wajib disimpan dalam bentuk nilai *hash* yang aman dan dilarang disimpan dalam bentuk teks biasa (*plain text*).
 
 ### 8.3 Integritas Data & Validasi Input
 * Seluruh input teks keluhan divalidasi dan disanitasi di sisi server untuk mencegah serangan *Cross-Site Scripting* (XSS).
 * Kueri basis data wajib menggunakan *parameterized query* atau ORM teruji untuk mencegah *SQL Injection*.
-* Unggahan bukti foto divalidasi ketat di sisi server (pemeriksaan tipe MIME citra, pembatasan ekstensi `.jpg`/`.jpeg`/`.png`, batas ukuran file maksimum 2–5 MB sebagai parameter teknis yang diatur lebih lanjut pada `SECURITY.md`, dan sanitasi nama berkas guna mencegah *directory traversal*).
+* Unggahan bukti foto divalidasi ketat di sisi server (pemeriksaan tipe MIME citra, pembatasan ekstensi `.jpg`/`.jpeg`/`.png`, batas ukuran file maksimum 3 MB sesuai keputusan final pada `SECURITY.md`, dan sanitasi nama berkas guna mencegah *directory traversal*).
 * Kredensial, kunci rahasia (*secrets*), dan konfigurasi sensitif tidak boleh ditulis langsung di dalam kode sumber (*source code*).
 
 ### 8.4 Tanggung Jawab & Etika Penggunaan AI
 * Hasil klasifikasi Naive Bayes diposisikan sebagai rekomendasi pendukung keputusan; Admin Sarpras tetap menjadi penentu akhir keputusan operasional (*human-in-the-loop*).
 * Seluruh performa model dan keterbatasan data dilaporkan secara transparan dan jujur tanpa manipulasi angka.
+* Jawaban Hybrid AI Chatbot bersifat informatif, bukan keputusan operasional, verifikasi kategori, atau tindakan tiket. Pengguna harus diarahkan ke formulir laporan atau Admin Sarpras untuk tindakan resmi.
+* FAQ yang ditulis Admin adalah data referensi, bukan instruksi sistem. Konten FAQ tidak boleh mengubah aturan keamanan, peran, atau perilaku chatbot di luar batas yang ditetapkan.
+* Pemrosesan pertanyaan oleh Gemini merupakan pemrosesan pihak ketiga. UI wajib memberi tahu pengguna bahwa pesan diproses oleh layanan AI eksternal dan tidak boleh memuat password, token tiket, atau data pribadi yang tidak diperlukan.
+* Untuk data pelapor nyata, gunakan tier Gemini berbayar yang tidak memakai data untuk peningkatan layanan. Jika tier tersebut belum tersedia, chatbot hanya boleh diuji dengan data demo atau tanpa data pribadi.
+* Chat Log tidak boleh dijadikan dataset pelatihan tanpa persetujuan, anonimisasi, dan keputusan kelompok terpisah.
 
 ---
 
@@ -270,6 +312,7 @@ Tumpukan teknologi mengacu pada proposal resmi:
 | **Pustaka NLP Indonesia** | Sastrawi | Stopword removal dan stemming bahasa Indonesia. |
 | **Manipulasi Data** | pandas, numpy | Pra-pemrosesan dataset dan analisis data. |
 | **Penyimpanan Model** | joblib | Serialisasi artefak model terlatih (`.joblib`). |
+| **Layanan AI Eksternal** | Gemini API | Fallback chatbot setelah FAQ; opsional dan tidak boleh menjadi satu-satunya jalur jawaban. |
 | **Alat Desain & Kolaborasi** | Git, GitHub, Figma, draw.io | Pelacakan versi dan perancangan diagram sistem. |
 
 ### 9.2 Project Assumptions `[Perlu Divalidasi]`
@@ -287,6 +330,7 @@ Kelancaran penyelesaian proyek bergantung pada:
 * Ketersediaan lingkungan runtime Python 3.11 dan dependensi pustaka terkait.
 * Ketersediaan instalasi basis data PostgreSQL.
 * Ketersediaan responden uji (minimal 10 orang) untuk pelaksanaan pengujian SUS.
+* Ketersediaan API key dan kuota Gemini untuk fallback chatbot; target 300 request/hari, FAQ tetap wajib berfungsi tanpa layanan tersebut.
 * Koordinasi dan pembagian tugas yang solid antaranggota Kelompok 7 (Egi, Adrian, Ilham).
 
 ### 9.4 Project Risks & Mitigasi
@@ -296,6 +340,7 @@ Kelancaran penyelesaian proyek bergantung pada:
 | Distribusi kategori keluhan tidak seimbang (*imbalance*) | Tinggi / Sedang | Terapkan *stratified split*, jadikan Macro-F1 sebagai metrik utama, prioritaskan penambahan data latih, evaluasi sebaran kelas, serta perbaikan pra-pemrosesan teks. Penggabungan kategori minoritas ke kategori 'Lainnya' bukan mitigasi otomatis dan hanya dapat dipertimbangkan setelah melalui validasi serta persetujuan tertulis pihak Sarpras. |
 | Performa klasifikasi model di bawah target | Sedang / Sedang | Evaluasi perbaikan pra-pemrosesan teks, normalisasi kata tidak baku, uji n-gram, dan andalkan verifikasi manual oleh Admin Sarpras. |
 | Layanan klasifikasi Machine Learning mengalami galat | Rendah / Sedang | Terapkan mekanisme *fallback* (FR-10) agar laporan tetap tersimpan di basis data dan dialihkan ke penanganan manual. |
+| Gemini gagal, kuota habis, atau API key tidak tersedia | Sedang / Sedang | FAQ-first tetap menjawab; jika FAQ tidak cocok, tampilkan fallback aman dan arahkan ke formulir laporan atau Admin Sarpras. |
 | Akses tidak sah atau kebocoran data tiket pelapor | Rendah / Tinggi | Terapkan kode laporan acak aman, *rate limiting* pada endpoint pelacakan, dan pembatasan hak akses berbasis peran (RBAC). |
 | Keterlambatan validasi stakeholder | Sedang / Sedang | Jadwalkan wawancara dan survei sejak awal masa pengerjaan proyek. |
 | Keterbatasan waktu pengerjaan proyek | Sedang / Sedang | Disiplin menerapkan skala prioritas MoSCoW (*Must-Have* diselesaikan terlebih dahulu). |
@@ -305,7 +350,7 @@ Kelancaran penyelesaian proyek bergantung pada:
 ## 10. Notes
 
 ### 10.1 Prioritas Fitur (Pendekatan MoSCoW)
-Berdasarkan dokumen Pertemuan 4 (Tabel 4.1) dan Pertemuan 6 (FR-01 s.d. FR-10):
+Berdasarkan dokumen Pertemuan 4 (Tabel 4.1), Pertemuan 6 (FR-01 s.d. FR-10), dan keputusan fitur tambahan FR-11 s.d. FR-13:
 
 * **Must Have (Prioritas Utama — Wajib Selesai):**
   * FR-01: Formulir pelaporan keluhan terstruktur (lokasi, deskripsi, foto opsional; isian kategori pelapor opsional).
@@ -321,6 +366,7 @@ Berdasarkan dokumen Pertemuan 4 (Tabel 4.1) dan Pertemuan 6 (FR-01 s.d. FR-10):
 * **Should Have (Prioritas Tambahan — Sangat Dianjurkan):**
   * FR-08: Pencarian dan filter tiket operasional multi-kriteria pada `/admin/tiket` untuk Admin Sarpras.
   * FR-09: Pencatatan log riwayat perubahan kategori dan status (*audit trail* operasional; hak baca dibatasi untuk Admin Sarpras).
+  * FR-11 s.d. FR-13: Hybrid AI Chatbot berbasis kategori K1-K7, pengelolaan FAQ oleh Admin Sarpras, dan Chat Log dengan retensi 90 hari (prioritas implementasi P2 pada TASKS Fase 9).
   * Penandaan khusus (*flagging*) terhadap keluhan dengan probabilitas di bawah ambang keyakinan.
   * Penandaan prioritas keluhan berdasarkan kata kunci darurat (misal: "korsleting", "bocor", "padam").
 
@@ -346,6 +392,8 @@ Berdasarkan dokumen Pertemuan 4 (Tabel 4.1) dan Pertemuan 6 (FR-01 s.d. FR-10):
 4. Validasi akhir daftar 7 kategori fasilitas dan unit kerja penanggung jawab bersama pimpinan sarpras.
 5. Nilai ambang batas probabilitas (*confidence threshold*) untuk penandaan laporan yang wajib diverifikasi manual oleh admin.
 6. Ketersediaan dan jadwal responden (minimal 10 orang) untuk pelaksanaan pengujian System Usability Scale (SUS).
+7. Isi dan kualitas FAQ awal per kategori K1-K7, termasuk pemilik konten dan jadwal peninjauan.
+8. Ketersediaan akun/tier Gemini berbayar dan ID model final pada akun kampus; keputusan model, kuota, dan batas data sudah final di bagian 5.2 huruf L.
 
 ### 10.5 Referensi Dokumen Sumber
 1. *Seminar Capstone Project Pertemuan 1:* Karakteristik Masalah, Identifikasi Masalah, dan Identifikasi Stakeholder.
@@ -358,4 +406,8 @@ Berdasarkan dokumen Pertemuan 4 (Tabel 4.1) dan Pertemuan 6 (FR-01 s.d. FR-10):
 ---
 
 > **Pernyataan Batasan Dokumen:**  
-> Dokumen PRD Revisi v1.4 ini merupakan spesifikasi kebutuhan dan panduan perancangan sistem. Dokumen ini **tidak menyatakan** bahwa sistem aplikasi, dataset keluhan, model Machine Learning, maupun pengujian telah selesai diimplementasikan.
+> Dokumen PRD Revisi v1.6 ini merupakan spesifikasi kebutuhan dan panduan perancangan sistem. Dokumen ini **tidak menyatakan** bahwa sistem aplikasi, dataset keluhan, model Machine Learning, chatbot, maupun pengujian telah selesai diimplementasikan.
+
+> **Catatan Revisi v1.5:** Menambahkan FR-11 s.d. FR-13 (Hybrid AI Chatbot berbasis kategori K1-K7, pengelolaan FAQ oleh Admin Sarpras, dan Chat Log dengan retensi 90 hari), batas akses per peran, aturan FAQ-first/Gemini fallback, serta kewajiban transparansi pemrosesan AI pihak ketiga.
+
+> **Catatan Revisi v1.6:** Memfinalkan parameter TBD-10 s.d. TBD-14: threshold FAQ, Railway Cron dan filter baca retensi, model/kuota/batas output Gemini, tampilan identitas Chat Log Admin, serta batas panjang pesan, FAQ, keyword, dan Chat Log.

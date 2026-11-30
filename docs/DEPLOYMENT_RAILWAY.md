@@ -9,7 +9,7 @@ Dokumen ini menjelaskan konfigurasi dan langkah deployment **KlasiFas** ke platf
 | File | Fungsi |
 |---|---|
 | `railpack.json` | Memberi tahu builder default Railway (**Railpack**) agar menjalankan `pip install --no-cache-dir -r requirements-prod.txt` dan menjalankan Gunicorn lewat `wsgi:app` dengan bind `0.0.0.0:${PORT:-8000}`. |
-| `deploy/gunicorn.railway.conf.py` | Konfigurasi Gunicorn khusus Railway (bind `0.0.0.0:$PORT`, `workers=2` default agar aman terhadap batas RAM container, `timeout=60`, `preload_app=False`, dan `forwarded_allow_ips="*"`). |
+| `deploy/gunicorn.railway.conf.py` | Konfigurasi Gunicorn khusus Railway (bind `0.0.0.0:$PORT`, `workers=1` default agar rate limiter in-memory akurat untuk MVP, `timeout=60`, `preload_app=False`, dan `forwarded_allow_ips="*"`). |
 | `.python-version` | Mengunci runtime Python `3.11` untuk Railpack. |
 | `wsgi.py` | Entrypoint produksi `app = create_app("production")`. |
 | `requirements-prod.txt` | Daftar dependensi produksi termasuk `gunicorn` dan `psycopg[binary]`. |
@@ -38,12 +38,13 @@ Setel variabel berikut pada tab **Variables** di service web Railway:
 
 | Variabel | Default | Keterangan |
 |---|---|---|
-| `GEMINI_API_KEY` | *(kosong)* | Mengaktifkan fallback Gemini pada widget chatbot (`/chatbot/pesan`). Jika kosong, endpoint mengembalikan status `503` secara aman. |
+| `GEMINI_API_KEY` | *(kosong)* | Mengaktifkan fallback Gemini pada widget chatbot (`/chatbot/pesan`). Jika kosong, FAQ-first tetap berjalan; bila FAQ tidak cocok, endpoint tetap mengembalikan `200` dengan `source=fallback` dan pesan fallback aman (bukan `503`). |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model Gemini yang digunakan oleh service chatbot. |
+| `GEMINI_TIMEOUT_SECONDS` | `12` | Batas waktu panggilan Gemini dalam detik (`>= 1`). |
 | `ML_CONFIDENCE_THRESHOLD` | `0.60` | Ambang batas keyakinan Naive Bayes pada rentang `0.0`–`1.0`. |
 | `TRACK_RATE_LIMIT_PER_MINUTE` | `15` | Batas permintaan `/lacak` per menit per IP (`>= 1`). |
 | `TRACK_RATE_LIMIT_WINDOW_SECONDS` | `60` | Jendela waktu rate limiter `/lacak` dalam detik (`>= 1`). |
-| `GUNICORN_WORKERS` | `2` | Jumlah worker Gunicorn (naikkan hanya jika kapasitas RAM container mencukupi). |
+| `GUNICORN_WORKERS` | `1` | Jumlah worker Gunicorn. Biarkan `1` untuk MVP agar rate limiter in-memory tidak berlipat; nilai `>1` memerlukan limiter eksternal. |
 | `GUNICORN_TIMEOUT` | `60` | Batas waktu respons worker dalam detik. |
 | `GUNICORN_LOG_LEVEL` | `info` | Level log Gunicorn (`debug`, `info`, `warning`, `error`). |
 
@@ -87,4 +88,8 @@ Setel variabel berikut pada tab **Variables** di service web Railway:
 - **Healthcheck Path:** Endpoint root `GET /` mengembalikan redirect HTTP `302` ke `/auth/pelapor/login`. Jika Anda mengaktifkan *HTTP Healthcheck* pada Railway Settings, gunakan `/auth/pelapor/login` atau `/lapor` (keduanya mengembalikan HTTP `200`).
 - **Penyimpanan Foto Unggahan (`uploads/`):** Filesystem container Railway bersifat *ephemeral* (terhapus saat redeploy). Jika foto bukti tiket harus bertahan antar deploy, pasang **Railway Volume** pada mount path `/app/uploads` dan pertahankan jumlah replica web service tetap **1**.
 - **Artefak Model ML (`.joblib`):** File `*.joblib` dikecualikan oleh `.gitignore`. Jika artefak model belum tersedia di container, sistem tetap menerima laporan melalui mekanisme *fallback* verifikasi manual sesuai FR-10.
-- **Rate Limiter:** Pembatasan frekuensi di memori (`SlidingWindowRateLimiter`) berjalan per proses worker/instance; jalankan service dalam konfigurasi **1 replica** agar konsisten dengan perilaku MVP.
+- **Rate Limiter:** Pembatasan frekuensi di memori (`SlidingWindowRateLimiter`) berjalan per proses worker/instance. Untuk MVP, jalankan **1 replica** dan `GUNICORN_WORKERS=1` agar batas 10/menit/IP dan 300/hari tidak berlipat. Jika worker/replica ditambah, pasang limiter eksternal (Nginx/Redis) terlebih dahulu.
+- **Retensi Chat Log 90 Hari (Cron Service):** Untuk menjalankan pembersihan fisik terjadwal di Railway, buat *Cron Service* terpisah pada repo yang sama dengan jadwal harian `15 18 * * *` (18:15 UTC / 01:15 WIB), kebijakan restart *Never*, env `FLASK_CONFIG`, `SECRET_KEY`, `DATABASE_URL` yang sama, dan Start Command:
+  ```bash
+  flask --app wsgi:app purge-chat-logs --batch-size 500
+  ```

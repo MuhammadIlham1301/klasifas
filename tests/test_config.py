@@ -346,6 +346,9 @@ def test_configuration_files_and_git_protection():
     assert re.search(r"^SECRET_KEY=\s*$", example_content, re.MULTILINE), (
         "SECRET_KEY pada .env.example wajib kosong!"
     )
+    assert re.search(
+        r"^GEMINI_TIMEOUT_SECONDS=12\s*$", example_content, re.MULTILINE
+    ), "GEMINI_TIMEOUT_SECONDS wajib ada di .env.example"
 
     # 3. Pastikan .gitignore memuat aturan proteksi .env
     with open(gitignore_path, "r", encoding="utf-8") as f:
