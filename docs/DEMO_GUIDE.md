@@ -43,23 +43,26 @@ Dokumen ini menjadi panduan validasi TSK-F8-04 untuk memperagakan alur KlasiFas 
 
 Tidak ada akun demo bawaan dan tidak ada kredensial yang disimpan di dokumentasi ini. Buat akun sendiri melalui CLI lokal; password dimasukkan lewat prompt tersembunyi, minimal 12 karakter.
 
-| Role | Kegunaan demonstrasi | Contoh username placeholder |
-|---|---|---|
-| `admin_sarpras` | Verifikasi kategori, penugasan teknisi, audit log, dashboard | `admin.demo` |
-| `teknisi` | Pengerjaan tiket yang ditugaskan, perubahan status | `teknisi.demo` |
-| `pimpinan` | Dashboard agregat read-only | `pimpinan.demo` |
+Akun demo development yang aktif memakai username berikut. Gunakan nama ini saat demonstrasi agar sesuai dengan data lokal.
 
-Contoh pembuatan akun:
+| Role | Kegunaan demonstrasi | Username akun demo development |
+|---|---|---|
+| `admin_sarpras` | Verifikasi kategori, penugasan teknisi, audit log, dashboard | `demo_admin` |
+| `teknisi` | Pengerjaan tiket yang ditugaskan, perubahan status | `demo_tech` |
+| `pimpinan` | Dashboard agregat read-only | `demo_pimpinan` |
+| `reporter` | Login pelapor untuk pelacakan tiket dan chat log | `demo_pelapor` |
+
+Contoh pembuatan akun staf:
 
 ```powershell
 Set-Location "D:\Project Capstone\Klasifas"
 flask --app "app:create_app('development')" create-staff `
-  --username admin.demo `
+  --username demo_admin `
   --role admin_sarpras `
   --full-name "Admin Demo"
 ```
 
-Ulangi dengan role `teknisi` dan `pimpinan`. Ganti username placeholder dengan nama yang disepakati. Password tidak boleh dituliskan di guide, terminal history, screenshot, atau log.
+Ulangi dengan role `teknisi` (username `demo_tech`) dan `pimpinan` (username `demo_pimpinan`). Akun pelapor dibuat lewat `create-reporter` (misalnya username `demo_pelapor`) atau registrasi NIM di `/pelapor/daftar`. Jika memakai nama lain, samakan seluruh username agar penguji tidak bingung. Password tidak boleh dituliskan di guide, terminal history, screenshot, atau log.
 
 Role yang valid hanya `admin_sarpras`, `teknisi`, dan `pimpinan`. Tidak ada registrasi publik.
 
