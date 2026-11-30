@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+
+{% block title %}Daftar Akun Pelapor - KlasiFas{% endblock %}
+{% block body_class %} kf-login-page-body{% endblock %}
+
+{% block content %}
+<div class="kf-login-page">
+    <div class="kf-login-strip">
+        <div class="kf-login-strip__inner">
+            <div class="kf-login-strip__identity">
+                <span class="kf-login-strip__badge">
+                    <span class="kf-login-strip__dot" aria-hidden="true"></span>
+                    Portal Autentikasi Pelapor
+                </span>
+                <span class="kf-login-strip__brand">KLASIFAS FTII UHAMKA</span>
+            </div>
+            <span class="kf-login-strip__meta">Layanan Pelaporan Fasilitas Kampus</span>
+        </div>
+    </div>
+
+    <main class="kf-login-main">
+        <div class="kf-login-banner">
+            <div class="kf-login-banner__logo">
+                <img src="{{ url_for('static', filename='img/logo-uhamka.png') }}" alt="Logo Resmi UHAMKA">
+            </div>
+            <span class="kf-login-banner__badge">
+                <i class="bi bi-person-plus" aria-hidden="true"></i>
+                Registrasi Akun Pelapor FTII UHAMKA
+            </span>
+            <h1 class="kf-login-banner__title">KlasiFas</h1>
+            <p class="kf-login-banner__sub">
+                Fakultas Teknologi Industri &amp; Informatika &middot;
+                Universitas Muhammadiyah Prof. DR. HAMKA
+            </p>
+        </div>
+
+        <div class="kf-login-card">
+            <section class="kf-login-context" aria-labelledby="register-context-title">
+                <div class="kf-login-context__glow" aria-hidden="true"></div>
+                <div>
+                    <span class="kf-login-context__badge">Akun Pelapor</span>
+                    <h2 id="register-context-title">Buat akun untuk menyimpan riwayat laporan</h2>
+                    <p class="kf-login-context__sub">
+                        Akun pelapor menghubungkan laporan yang Anda kirim dengan
+                        riwayat penanganan fasilitas FTII UHAMKA.
+                    </p>
+                    <div class="kf-login-context__notice">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        <p>
+                            Registrasi terbuka tanpa OTP atau verifikasi email.
+                            Gunakan NIM 10 digit dan email pribadi yang aktif.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="kf-login-form-panel" aria-labelledby="register-form-title">
+                <div>
+                    <div class="kf-login-form-panel__header">
+                        <h2 id="register-form-title">Daftar Akun Pelapor</h2>
+                        <p>Isi data berikut untuk membuat akun Pelapor KlasiFas.</p>
+                    </div>
+
+                    <form method="post" action="{{ url_for('auth.reporter_register') }}" class="kf-login-form" novalidate>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                        {% if errors.get('form') %}
+                        <div class="alert alert-danger" role="alert">{{ errors.get('form') }}</div>
+                        {% endif %}
+
+                        <div class="kf-login-field">
+                            <label for="full_name" class="form-label">
+                                Nama Lengkap
+                                <span class="kf-required" aria-hidden="true">*</span>
+                            </label>
+                            <input
+                                id="full_name"
+                                name="full_name"
+                                type="text"
+                                maxlength="120"
+                                autocomplete="name"
+                                required
+                                class="form-control {{ 'is-invalid' if errors.get('full_name') else '' }}"
+                                value="{{ form_data.get('full_name', '') }}"
+                                aria-describedby="full-name-help"
+                            >
+                            <div id="full-name-help" class="form-text">Maksimal 120 karakter.</div>
+                            {% if errors.get('full_name') %}
+                            <div class="invalid-feedback">{{ errors.get('full_name') }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="kf-login-field">
+                            <label for="nim" class="form-label">
+                                NIM
+                                <span class="kf-required" aria-hidden="true">*</span>
+                            </label>
+                            <input
+                                id="nim"
+                                name="nim"
+                                type="text"
+                                inputmode="numeric"
+                                pattern="\d{10}"
+                                minlength="10"
+                                maxlength="10"
+                                autocomplete="username"
+                                required
+                                class="form-control {{ 'is-invalid' if errors.get('nim') else '' }}"
+                                value="{{ form_data.get('nim', '') }}"
+                                aria-describedby="register-nim-help"
+                            >
+                            <div id="register-nim-help" class="form-text">
+                                NIM 10 digit angka. NIM digunakan untuk login.
+                            </div>
+                            {% if errors.get('nim') %}
+                            <div class="invalid-feedback">{{ errors.get('nim') }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="kf-login-field">
+                            <label for="program_study" class="form-label">
+                                Program Studi
+                                <span class="kf-required" aria-hidden="true">*</span>
+                            </label>
+                            <select
+                                id="program_study"
+                                name="program_study"
+                                required
+                                class="form-select {{ 'is-invalid' if errors.get('program_study') else '' }}"
+                            >
+                                <option value="">Pilih program studi</option>
+                                {% for code, label in program_options %}
+                                <option value="{{ code }}" {{ 'selected' if form_data.get('program_study') == code else '' }}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            {% if errors.get('program_study') %}
+                            <div class="invalid-feedback">{{ errors.get('program_study') }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="kf-login-field">
+                            <label for="class_year" class="form-label">
+                                Angkatan
+                                <span class="kf-required" aria-hidden="true">*</span>
+                            </label>
+                            <input
+                                id="class_year"
+                                name="class_year"
+                                type="number"
+                                min="2000"
+                                max="2026"
+                                step="1"
+                                required
+                                class="form-control {{ 'is-invalid' if errors.get('class_year') else '' }}"
+                                value="{{ form_data.get('class_year', '') }}"
+                                aria-describedby="register-class-year-help"
+                            >
+                            <div id="register-class-year-help" class="form-text">
+                                Tahun angkatan 4 digit, 2000-2026.
+                            </div>
+                            {% if errors.get('class_year') %}
+                            <div class="invalid-feedback">{{ errors.get('class_year') }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="kf-login-field">
+                            <label for="email" class="form-label">
+                                Email Pribadi
+                                <span class="kf-required" aria-hidden="true">*</span>
+                            </label>
+                            <input
+                                id="email"
+                                name="email"
+                                type="email"
+                                maxlength="254"
+                                autocomplete="email"
+                                required
+                                class="form-control {{ 'is-invalid' if errors.get('email') else '' }}"
+                                value="{{ form_data.get('email', '') }}"
+                                aria-describedby="register-email-help"
+                            >
+                            <div id="register-email-help" class="form-text">
+                                Email aktif untuk kontak. Belum ada verifikasi email.
+                            </div>
+                            {% if errors.get('email') %}
+                            <div class="invalid-feedback">{{ errors.get('email') }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="kf-login-field">
+                            <label for="password" class="form-label">
+                                Password
+                                <span class="kf-required" aria-hidden="true">*</span>
+                            </label>
+                            <div class="kf-login-input kf-login-input--password">
+                                <input
+                                    id="password"
+                                    name="password"
+                                    type="password"
+                                    minlength="12"
+                                    autocomplete="new-password"
+                                    required
+                                    class="form-control {{ 'is-invalid' if errors.get('password') else '' }}"
+                                    aria-describedby="register-password-help"
+                                >
+                                <button
+                                    type="button"
+                                    class="kf-login-password-toggle"
+                                    data-token-toggle
+                                    aria-controls="password"
+                                    aria-pressed="false"
+                                    aria-label="Tampilkan atau sembunyikan password"
+                                >
+                                    <i class="bi bi-eye" data-token-toggle-icon aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <div id="register-password-help" class="form-text">
+                                Minimal 12 karakter, maksimal 128, dan tidak boleh sama dengan NIM.
+                            </div>
+                            {% if errors.get('password') %}
+                            <div class="invalid-feedback d-block">{{ errors.get('password') }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="kf-login-field">
+                            <label for="confirm_password" class="form-label">
+                                Konfirmasi Password
+                                <span class="kf-required" aria-hidden="true">*</span>
+                            </label>
+                            <div class="kf-login-input kf-login-input--password">
+                                <input
+                                    id="confirm_password"
+                                    name="confirm_password"
+                                    type="password"
+                                    minlength="12"
+                                    autocomplete="new-password"
+                                    required
+                                    class="form-control {{ 'is-invalid' if errors.get('confirm_password') else '' }}"
+                                >
+                                <button
+                                    type="button"
+                                    class="kf-login-password-toggle"
+                                    data-token-toggle
+                                    aria-controls="confirm_password"
+                                    aria-pressed="false"
+                                    aria-label="Tampilkan atau sembunyikan konfirmasi password"
+                                >
+                                    <i class="bi bi-eye" data-token-toggle-icon aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            {% if errors.get('confirm_password') %}
+                            <div class="invalid-feedback d-block">{{ errors.get('confirm_password') }}</div>
+                            {% endif %}
+                        </div>
+
+                        <button type="submit" class="btn kf-btn-primary kf-login-submit">
+                            <span>Daftar Akun Pelapor</span>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </button>
+                    </form>
+
+                    <p class="kf-login-switch-link">
+                        <span>Sudah punya akun?</span>
+                        <a href="{{ url_for('auth.reporter_login') }}">
+                            Login sebagai Pelapor
+                        </a>
+                    </p>
+                </div>
+
+                <div class="kf-login-security">
+                    <span class="kf-login-security__dot" aria-hidden="true"></span>
+                    <span>Registrasi aman dengan CSRF dan rate limit.</span>
+                    <span class="kf-login-security__meta">FR-14</span>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="kf-login-footer">
+        <div class="kf-login-footer__inner">
+            <span>KlasiFas &middot; FTII UHAMKA | Universitas Muhammadiyah Prof. DR. HAMKA</span>
+            <span>Sistem Klasifikasi &amp; Penanganan Fasilitas</span>
+        </div>
+    </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/portal.js') }}"></script>
+{% endblock %}

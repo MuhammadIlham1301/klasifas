@@ -102,6 +102,7 @@ Prinsip wajib:
 | Fitur / Data | Pelapor | Admin Sarpras | Teknisi | Pimpinan/Kaprodi |
 |---|---|---|---|---|
 | Membuat laporan keluhan (FR-01) | Ya (Formulir Terbuka) | Tidak | Tidak | Tidak |
+| Registrasi akun Pelapor (FR-14) | Ya (mandiri) | Tidak | Tidak | Tidak |
 | Melihat status tiket melalui mekanisme pelacakan | Tiket dengan akses valid | Ya | Tiket yang ditugaskan | Tidak |
 | Melihat riwayat tiket | Tiket miliknya | Ya | Tiket yang ditugaskan | Tidak |
 | Verifikasi kategori keluhan (FR-04) | Tidak | Ya | Tidak | Tidak |
@@ -325,21 +326,45 @@ Ketentuan saat ini:
 
 Pembatasan global per akun lintas alamat IP masih menjadi backlog dan angka di atas masih perlu diuji dengan beban nyata.
 
-### 4.4 Provisioning dan Pengelolaan Akun Staf serta Pelapor
+### 4.4 Provisioning Akun Staf dan Registrasi Pelapor
 
-Provisioning akun staf dan pelapor dilakukan melalui CLI lokal, bukan melalui halaman manajemen akun.
+Akun staf diprovisioning melalui CLI lokal. Akun Pelapor dapat dibuat melalui registrasi mandiri FR-14 atau tetap dapat diprovisioning operator melalui CLI.
 
 Ketentuan:
 
-- CLI menyediakan `create-staff` untuk akun staf dan `create-reporter` untuk akun pelapor.
+- CLI menyediakan `create-staff` untuk akun staf dan `create-reporter` untuk provisioning Pelapor manual/legacy.
+- Akun staf wajib diprovisioning sebelum registrasi Pelapor dibuka.
 - Perubahan role, penonaktifan akun, dan reset password belum tersedia melalui CLI dan dicatat sebagai backlog pengembangan lanjutan.
-- Password dimasukkan secara interaktif. Password tidak boleh diberikan melalui argumen command, dicatat pada log, atau disimpan dalam bentuk plaintext.
+- Password dimasukkan secara interaktif untuk CLI. Password tidak boleh diberikan melalui argumen command, dicatat pada log, atau disimpan dalam bentuk plaintext.
 - Password disimpan menggunakan `generate_password_hash` dengan algoritma scrypt sesuai Bagian 4.1.
 - Role staf yang didukung `create-staff` hanya `admin_sarpras`, `teknisi`, dan `pimpinan`.
-- Akun `reporter` hanya dibuat melalui `create-reporter`; login pelapor mewajibkan password hash yang valid.
-- Tidak ada registrasi publik.
+- Login pelapor mewajibkan password hash yang valid.
 - Tidak ada halaman manajemen akun dalam MVP.
 - CLI hanya dijalankan oleh operator lokal yang berwenang dengan konfigurasi lingkungan yang sesuai.
+
+### 4.5 Registrasi Pelapor (FR-14)
+
+Registrasi Pelapor terbuka tanpa OTP dan tanpa verifikasi email. Akun langsung aktif setelah registrasi berhasil.
+
+Ketentuan:
+
+- Form memuat nama lengkap, NIM 10 digit, program studi, angkatan, email, password, dan konfirmasi password.
+- Hanya role `reporter` yang dapat dibuat. Role, `is_active`, dan `password_hash` dari request wajib diabaikan.
+- NIM wajib 10 digit, unik global, dan menjadi identitas login Pelapor baru. NIM tidak disimpan pada username.
+- Program studi disimpan sebagai kode `STI`, `TI`, `TM`, `TE`, atau `TRM`.
+- Angkatan wajib 4 digit tahun 2000-2026.
+- Email wajib, lowercase, format valid, dan unik case-insensitive. Email adalah kontak/calon pemulihan, bukan verifikasi identitas.
+- Username Pelapor baru dibuat acak dan tidak memakai NIM. Akun Pelapor lama tetap login menggunakan username.
+- Pesan duplikat NIM/email eksplisit. Rate limit registrasi 10 percobaan per IP per jam dan 3 percobaan per NIM per jam.
+- Nama lengkap wajib dan maksimal 120 karakter.
+- Password 12-128 karakter, disimpan sebagai hash scrypt, dan tidak boleh dicatat atau dikembalikan ke klien.
+- CSRF wajib pada form registrasi.
+- Registrasi sukses diarahkan ke `/auth/pelapor/login`; tidak ada auto-login.
+- Session registrasi tidak boleh mencampur `user_id` staf dengan `reporter_id`.
+- Laporan yang dibuat setelah login memakai `reporter_id`; laporan anonim lama tidak ditautkan otomatis.
+- NIM hanya ditampilkan pada profil pemilik; dashboard, sapaan, dan Chat Log memakai nama lengkap/username internal.
+- Tidak ada OTP, verifikasi email, atau reset password pada rilis ini.
+- Limiter registrasi bersifat in-memory per proses; multi-worker memerlukan limiter eksternal.
 
 ---
 

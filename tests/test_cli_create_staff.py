@@ -12,6 +12,7 @@ import secrets
 
 import pytest
 from sqlalchemy import delete, select
+from werkzeug.security import generate_password_hash
 
 from app.extensions import db
 from app.models.audit_log import AuditLog
@@ -198,6 +199,34 @@ def test_duplicate_username_is_rejected(runner, app):
     assert _find_user(username).role == "teknisi"
 
 
+def test_create_staff_rejects_username_matching_reporter_nim(runner, app):
+    nim = str(secrets.randbelow(9_000_000_000) + 1_000_000_000)
+    db.session.add(
+        User(
+            username=_unique_username("nim_owner"),
+            full_name="Pelapor NIM",
+            nim=nim,
+            role="reporter",
+            password_hash=generate_password_hash(
+                VALID_PASSWORD, method="scrypt"
+            ),
+            is_active=True,
+        )
+    )
+    db.session.flush()
+
+    result = _invoke(
+        runner,
+        nim,
+        "teknisi",
+        "Nama",
+        [VALID_PASSWORD, VALID_PASSWORD],
+    )
+
+    assert result.exit_code != 0
+    assert "sudah dipakai" in result.output
+
+
 @pytest.mark.parametrize(
     "bad_username",
     ["ab", "spasi ada", "tanda!seru", "a" * 65],
@@ -226,6 +255,23 @@ def test_short_password_is_rejected(runner, app):
 
     assert result.exit_code != 0
     assert "minimal 12 karakter" in result.output
+    assert _find_user(username) is None
+
+
+def test_long_password_is_rejected(runner, app):
+    username = _unique_username("longpass")
+    long_password = "A" * 129
+
+    result = _invoke(
+        runner,
+        username,
+        "teknisi",
+        "Nama",
+        [long_password, long_password],
+    )
+
+    assert result.exit_code != 0
+    assert "maksimal 128 karakter" in result.output
     assert _find_user(username) is None
 
 

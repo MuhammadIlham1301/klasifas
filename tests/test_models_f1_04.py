@@ -102,11 +102,12 @@ def test_users_username_unique():
     )
 
 
-def test_users_has_no_email_column():
-    assert "email" not in _table("users").columns
-    assert "uq_users_email" not in {
-        c.name for c in _table("users").constraints
-    }
+def test_users_reporter_profile_columns_and_uniques():
+    users = _table("users")
+    for name in ("nim", "program_study", "class_year", "email"):
+        assert _column(users, name).nullable is True
+    assert "uq_users_nim" in _constraint_names(users, UniqueConstraint)
+    assert "uq_users_email_lower" in {ix.name for ix in users.indexes}
 
 
 # --- categories ---
@@ -374,6 +375,7 @@ def test_migration_files_exist():
     assert (VERSIONS_DIR / "0003_ticket_photo_constraints.py").is_file()
     assert (VERSIONS_DIR / "0003_add_ticket_photo_constraints.py").is_file()
     assert (VERSIONS_DIR / "0004_hybrid_chatbot.py").is_file()
+    assert (VERSIONS_DIR / "0005_user_profile.py").is_file()
 
 
 def test_seed_migration_is_self_contained():
@@ -409,11 +411,13 @@ def test_migration_chain():
     rev3 = load("0003_ticket_photo_constraints.py")
     rev3_alias = load("0003_add_ticket_photo_constraints.py")
     rev4 = load("0004_hybrid_chatbot.py")
+    rev5 = load("0005_user_profile.py")
     assert rev1.down_revision is None
     assert rev2.down_revision == rev1.revision
     assert rev3.down_revision == rev2.revision
     assert rev3_alias.down_revision == rev3.revision
     assert rev4.down_revision == rev3_alias.revision
+    assert rev5.down_revision == rev4.revision
 
 
 def test_alembic_script_directory_has_single_head():
@@ -424,10 +428,24 @@ def test_alembic_script_directory_has_single_head():
     config.set_main_option("script_location", str(VERSIONS_DIR.parent))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["0004_hybrid_chatbot"]
+    assert script.get_heads() == ["0005_user_profile"]
     assert script.get_revision("0003_ticket_photo_constraints") is not None
     assert script.get_revision("0003_ticket_photo_bridge") is not None
+    assert script.get_revision("0005_user_profile") is not None
     assert all(len(r.revision) <= 32 for r in script.walk_revisions())
+
+
+def test_user_profile_migration_is_self_contained():
+    text = (VERSIONS_DIR / "0005_user_profile.py").read_text(
+        encoding="utf-8"
+    )
+    assert "from app.models" not in text
+    assert "import app.models" not in text
+    assert 'down_revision = "0004_hybrid_chatbot"' in text
+    for column in ("nim", "program_study", "class_year", "email"):
+        assert f'"{column}"' in text
+    assert "uq_users_nim" in text
+    assert "uq_users_email_lower" in text
 
 
 def test_hybrid_migration_is_self_contained():

@@ -5,7 +5,7 @@
 **Institusi:** Universitas Muhammadiyah Prof. Dr. HAMKA (UHAMKA)  
 **Fakultas:** Fakultas Teknologi Industri dan Informatika (FTII)  
 **Kelompok:** 7  
-**Status Dokumen:** Revisi Verifikasi Implementasi Hybrid AI Chatbot (v1.7)
+**Status Dokumen:** Revisi Verifikasi Implementasi Hybrid AI Chatbot dan Registrasi Pelapor NIM (v2.0)
 **Dokumen Acuan:** `docs/PRD.md` v1.6, `docs/SECURITY.md` v1.2, `README.md`, dan verifikasi source code aktual
 
 ---
@@ -468,9 +468,9 @@ Catatan struktur:
 - Tidak ada `app/templates/public/`, `app/templates/complaints/`, atau `app/static/img/` seperti pada rancangan lama.
 - Nama file aktual adalah `report.py`, `klasifas.css`, `portal.js`, dan `favicon.svg`.
 
-### 5.1 Provisioning Akun Staf dan Pelapor (CLI)
+### 5.1 Provisioning Akun Staf dan Registrasi Pelapor
 
-Akun staf dan pelapor dibuat melalui Flask CLI, bukan halaman registrasi publik:
+Akun staf diprovisioning melalui Flask CLI sebelum registrasi Pelapor dibuka. Registrasi Pelapor tersedia melalui web (FR-14); `create-reporter` tetap tersedia untuk provisioning operator/manual dan kompatibilitas:
 
 ```powershell
 flask --app "app:create_app('development')" create-staff --username <username> --role <role> --full-name "<nama>"
@@ -484,15 +484,33 @@ Ketentuan implementasi `app/cli.py`:
 - Role staf yang diterima `create-staff`: `admin_sarpras`, `teknisi`, `pimpinan`.
 - `create-reporter` hanya membuat role `reporter`.
 - Password dimasukkan melalui prompt tersembunyi dengan konfirmasi.
-- Password minimal 12 karakter dan tidak boleh sama dengan username.
+- Password 12-128 karakter dan tidak boleh sama dengan username/NIM.
 - Password tidak pernah menjadi argumen CLI dan tidak dicetak.
 - Hash password menggunakan `app/utils/password.py` dengan Werkzeug `scrypt`.
 - Perintah hanya membuat akun; reset password, penonaktifan, dan perubahan role belum tersedia.
 - Tidak ada akun default yang dibuat otomatis.
 
-### 5.2 Struktur Implementasi Hybrid AI Chatbot (FR-11 s.d. FR-13)
+### 5.2 Registrasi Pelapor (FR-14)
 
-Status: **diimplementasikan di working tree**; verifikasi targeted dan full regression 721 passed pada database uji.
+Status: **diimplementasikan; targeted tests 116 passed.** Full regression belum dijalankan ulang setelah perubahan NIM/profil.
+
+- Route: `GET/POST /auth/pelapor/daftar`.
+- Form: nama lengkap, NIM 10 digit, program studi, angkatan, email, password, konfirmasi password.
+- Role selalu `reporter`; tidak menerima role dari request.
+- NIM unik global dan menjadi identitas login Pelapor baru.
+- Program studi disimpan sebagai kode `STI`, `TI`, `TM`, `TE`, `TRM`.
+- Angkatan 4 digit, 2000-2026.
+- Email lowercase, format valid, unik case-insensitive.
+- Username Pelapor baru dibuat acak; bukan NIM. Akun lama tetap login via username.
+- Password 12-128 karakter, hash Werkzeug scrypt.
+- CSRF wajib; rate limit 10/IP/jam dan 3/NIM/jam.
+- Akun langsung aktif; sukses redirect ke `/auth/pelapor/login`, tanpa auto-login.
+- Tidak ada OTP, verifikasi email, atau reset password.
+- Migration `0005_user_profile` menambah `nim`, `program_study`, `class_year`, `email` nullable.
+
+### 5.3 Struktur Implementasi Hybrid AI Chatbot (FR-11 s.d. FR-13)
+
+Status: **diimplementasikan di working tree**; verifikasi targeted dan full regression 739 passed pada database uji.
 
 | Path | Status | Tanggung jawab |
 | :--- | :--- | :--- |
@@ -747,7 +765,8 @@ Implementasi aktual:
 - Role pengguna dimuat ulang dari database pada setiap request.
 - `role_required` menerapkan otorisasi server-side dengan prinsip deny-by-default.
 - Logout menggunakan `POST` dan dilindungi CSRF.
-- Tidak ada registrasi publik atau halaman pengelolaan akun.
+- FR-14 mengimplementasikan registrasi Pelapor melalui web dengan CSRF, rate limit 10/IP/jam dan 3/username/jam, akun aktif, dan redirect ke login.
+- Tidak ada halaman pengelolaan akun atau reset password.
 
 ### 9.4 Validasi Upload Foto
 
@@ -842,3 +861,23 @@ Implementasi aktual:
 2. Menandai model, service, route, template, dan migrasi chatbot sebagai sudah ada, bukan rencana.
 3. Mencatat konstanta aktual `MAX_OUTPUT_TOKENS=512`, `MAX_HISTORY_ITEMS=6`, `MAX_HISTORY_ITEM_LENGTH=1500`, konteks 50 kandidat FAQ dan maksimal 3 prompt, serta command `purge-chat-logs` yang tersedia.
 4. Mencatat bahwa provisioning Railway Cron dan bukti eksekusi retensi belum dilakukan.
+
+## Ringkasan Revisi v1.8
+
+1. Menetapkan FR-14 Registrasi Pelapor: staf diprovisioning via CLI sebelum registrasi dibuka.
+2. Menetapkan form nama lengkap, username, password, dan konfirmasi password; role selalu `reporter`.
+3. Menetapkan username global unik, password scrypt minimal 12 karakter, CSRF, rate limit 10/IP/jam dan 3/username/jam.
+4. Menetapkan akun langsung aktif, redirect ke login tanpa auto-login, serta tanpa OTP/email/reset password.
+
+## Ringkasan Revisi v1.9
+
+1. Mengimplementasikan FR-14: route dan template registrasi, validator shared, hash scrypt, CSRF, dan rate limit 10/IP/jam dan 3/username/jam.
+2. Menangani duplikat username dan `IntegrityError`, menetapkan role reporter, akun aktif, serta redirect ke login tanpa auto-login.
+3. Menambahkan test registrasi, keamanan, session, dan regresi terkait; 18 registrasi tests lulus dan full regression 739 passed.
+
+## Ringkasan Revisi v2.0
+
+1. Memperluas FR-14 dengan profil Pelapor: NIM 10 digit, program studi STI/TI/TM/TE/TRM, angkatan 2000-2026, dan email lowercase unique case-insensitive.
+2. Menambahkan migration `0005_user_profile` dengan kolom nullable; akun lama tetap valid.
+3. Login Pelapor memakai NIM, dengan fallback username untuk akun lama; staf tetap username.
+4. Username Pelapor baru dibuat acak; NIM hanya tampil pada profil pemilik; password 12-128; targeted 116 passed.

@@ -31,7 +31,7 @@ KlasiFas dikembangkan sebagai proyek akademik Capstone berupa MVP/prototipe loka
 
 ## 2. Ruang Lingkup dan Fitur Utama
 
-KlasiFas mencakup tiga belas kebutuhan fungsional:
+KlasiFas mencakup empat belas kebutuhan fungsional:
 
 | ID | Fitur | Deskripsi |
 |---|---|---|
@@ -48,6 +48,7 @@ KlasiFas mencakup tiga belas kebutuhan fungsional:
 | FR-11 | Hybrid AI Chatbot | FAQ-first per kategori K1-K7 dengan Gemini sebagai fallback; chat anonim tidak disimpan. |
 | FR-12 | Pengelolaan FAQ | Admin Sarpras mengelola FAQ per kategori K1-K7 tanpa mengubah kategori resmi. |
 | FR-13 | Chat Log | Riwayat untuk Pelapor login; Admin membaca seluruh log; retensi 90 hari. |
+| FR-14 | Registrasi Pelapor | Pendaftaran akun Pelapor mandiri dengan NIM 10 digit, profil prodi/angkatan/email; role hanya `reporter`, akun aktif, dan diarahkan ke login. |
 
 ### 2.1 Kategori Keluhan
 
@@ -207,21 +208,17 @@ Aplikasi dapat diakses melalui:
 
 Halaman utama `/` diarahkan ke login pelapor. Halaman pelaporan publik tersedia pada `/lapor`, halaman login staf pada `/auth/login`, dan halaman login pelapor pada `/auth/pelapor/login`.
 
-### 7.1 Provisioning Akun Staf dan Pelapor
+### 7.1 Provisioning Akun Staf dan Registrasi Pelapor
 
-Akun staf dan pelapor dibuat melalui CLI lokal menggunakan perintah `create-staff` dan `create-reporter`.
+Akun staf dibuat melalui CLI lokal sebelum registrasi Pelapor dibuka. Registrasi Pelapor tersedia melalui web.
 
-Contoh:
+Contoh provisioning staf:
 
 ```powershell
 flask --app "app:create_app('development')" create-staff `
   --username nama.staf `
   --role admin_sarpras `
   --full-name "Nama Lengkap Staf"
-
-flask --app "app:create_app('development')" create-reporter `
-  --username nama.pelapor `
-  --full-name "Nama Lengkap Pelapor"
 ```
 
 Role staf yang tersedia:
@@ -230,9 +227,29 @@ Role staf yang tersedia:
 - `teknisi`
 - `pimpinan`
 
-Password dimasukkan melalui prompt tersembunyi, bukan sebagai argumen perintah. Panjang minimal password adalah 12 karakter.
+Password dimasukkan melalui prompt tersembunyi, bukan sebagai argumen perintah. Panjang password 12-128 karakter.
 
-Tidak tersedia registrasi akun publik.
+### 7.2 Registrasi Akun Pelapor (FR-14)
+
+Pelapor dapat mendaftar mandiri di `/auth/pelapor/daftar` dengan nama lengkap, NIM 10 digit, program studi, angkatan, email pribadi, password, dan konfirmasi password.
+
+Ketentuan:
+
+- NIM wajib 10 digit, unik global, dan menjadi identitas login Pelapor baru.
+- Program studi disimpan sebagai kode `STI`, `TI`, `TM`, `TE`, atau `TRM`.
+- Angkatan wajib 4 digit tahun 2000-2026.
+- Email wajib, lowercase, format valid, dan unik case-insensitive.
+- Username internal Pelapor baru dibuat acak dan tidak memakai NIM.
+- Akun Pelapor lama tetap login menggunakan username lama.
+- Password 12-128 karakter dan disimpan sebagai hash scrypt.
+- CSRF wajib.
+- Rate limit registrasi: 10 percobaan per IP per jam dan 3 percobaan per NIM per jam.
+- Akun langsung aktif dan hanya memiliki role `reporter`.
+- Registrasi berhasil diarahkan ke `/auth/pelapor/login`; tidak ada auto-login.
+- NIM hanya terlihat pada profil pemilik; dashboard, sapaan, dan Chat Log memakai nama lengkap/username internal.
+- Tidak ada OTP, verifikasi email, atau reset password.
+
+`create-reporter` tetap tersedia sebagai provisioning operator/manual dan untuk kompatibilitas akun lama, tetapi alur utama Pelapor adalah registrasi mandiri.
 
 ## 8. Pengujian
 
@@ -270,7 +287,7 @@ Dokumentasi lengkap tersedia pada [docs/SECURITY.md](docs/SECURITY.md).
 
 Hal-hal berikut berada di luar cakupan MVP:
 
-- Registrasi publik dan pemulihan password.
+- Pemulihan password dan verifikasi email/OTP.
 - Aplikasi mobile native.
 - Integrasi SIAKAD atau Single Sign-On.
 - Klasifikasi gambar fasilitas.
@@ -303,7 +320,7 @@ Status fase mengikuti rincian task dan kriteria penyelesaian pada `docs/TASKS.md
 
 | Dokumen | Keterangan |
 |---|---|
-| [PRD.md](docs/PRD.md) | Kebutuhan produk dan FR-01 sampai FR-13 |
+| [PRD.md](docs/PRD.md) | Kebutuhan produk dan FR-01 sampai FR-14 |
 | [TECHSTACK.md](docs/TECHSTACK.md) | Arsitektur dan teknologi |
 | [SECURITY.md](docs/SECURITY.md) | Kebijakan keamanan dan privasi |
 | [DESIGN.md](docs/DESIGN.md) | Spesifikasi UI/UX dan design tokens |

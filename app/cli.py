@@ -3,10 +3,8 @@
 Password selalu dimasukkan lewat prompt tersembunyi; password maupun hash
 tidak pernah dicetak.
 """
-import re
-
 import click
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
@@ -18,33 +16,33 @@ from app.services.chat_log_service import (
     MIN_PURGE_BATCH_SIZE,
     purge_expired_chat_logs,
 )
+from app.utils.credentials import (
+    FULL_NAME_MAX_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    USERNAME_PATTERN,
+    full_name_validation_error,
+    normalize_username,
+    password_validation_error,
+    username_validation_error,
+)
 from app.utils.decorators import REPORTER_ROLE, STAFF_ROLES
 from app.utils.password import hash_password
-
-USERNAME_PATTERN = re.compile(r"^[a-z0-9._-]{3,64}$")
-MIN_PASSWORD_LENGTH = 12
-FULL_NAME_MAX_LENGTH = 120
 
 
 def validate_username(username: str) -> str:
     """Normalisasi dan validasi username; lempar ClickException bila tidak valid."""
-    normalized = (username or "").strip().lower()
-    if not USERNAME_PATTERN.fullmatch(normalized):
-        raise click.ClickException(
-            "Username tidak valid. Gunakan 3-64 karakter: huruf kecil, angka, "
-            "titik, garis bawah, atau tanda hubung."
-        )
+    normalized = normalize_username(username)
+    error = username_validation_error(normalized)
+    if error:
+        raise click.ClickException(error)
     return normalized
 
 
 def validate_password(password: str, username: str) -> str:
     """Validasi kebijakan password minimal; tolak password yang menyamai username."""
-    if len(password or "") < MIN_PASSWORD_LENGTH:
-        raise click.ClickException(
-            f"Password minimal {MIN_PASSWORD_LENGTH} karakter."
-        )
-    if password.strip().lower() == username:
-        raise click.ClickException("Password tidak boleh sama dengan username.")
+    error = password_validation_error(password, username)
+    if error:
+        raise click.ClickException(error)
     return password
 
 
@@ -58,13 +56,10 @@ def _create_account(
     """Validasi input dan buat satu akun dengan password ter-hash."""
     cleaned_username = validate_username(username)
 
+    full_name_error = full_name_validation_error(full_name)
+    if full_name_error:
+        raise click.ClickException(full_name_error)
     cleaned_full_name = (full_name or "").strip()
-    if not cleaned_full_name:
-        raise click.ClickException("Nama lengkap wajib diisi.")
-    if len(cleaned_full_name) > FULL_NAME_MAX_LENGTH:
-        raise click.ClickException(
-            f"Nama lengkap maksimal {FULL_NAME_MAX_LENGTH} karakter."
-        )
 
     if role not in allowed_roles:
         raise click.ClickException(
@@ -73,7 +68,12 @@ def _create_account(
         )
 
     existing_id = db.session.scalar(
-        select(User.id).where(User.username == cleaned_username)
+        select(User.id).where(
+            or_(
+                User.username == cleaned_username,
+                User.nim == cleaned_username,
+            )
+        )
     )
     if existing_id is not None:
         raise click.ClickException(f"Username '{cleaned_username}' sudah dipakai.")

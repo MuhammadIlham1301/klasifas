@@ -1,7 +1,17 @@
 """Model pengguna internal dan peran RBAC."""
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, String, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Index,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -24,6 +34,12 @@ class User(Base):
 
     username: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+
+    # Profil Pelapor; NULL untuk akun lama dan akun staf.
+    nim: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    program_study: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    class_year: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
 
     # Reporter boleh tanpa password; staf wajib memiliki hash (ditegakkan CHECK).
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -60,6 +76,13 @@ class User(Base):
     __table_args__ = (
         CheckConstraint(ROLE_CHECK_SQL, name="ck_users_role"),
         CheckConstraint(PASSWORD_CHECK_SQL, name="ck_users_password_hash"),
+        UniqueConstraint("nim", name="uq_users_nim"),
+        Index(
+            "uq_users_email_lower",
+            func.lower(email),
+            unique=True,
+            postgresql_where=email.isnot(None),
+        ),
     )
 
     def __repr__(self) -> str:  # pragma: no cover - representation only

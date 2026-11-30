@@ -71,9 +71,9 @@ Pengelolaan keluhan fasilitas di lingkungan kampus saat ini berpotensi menghadap
 
 ## 5. Core Features
 
-### 5.1 Tabel Kebutuhan Fungsional Definitif (FR-01 s.d. FR-13)
+### 5.1 Tabel Kebutuhan Fungsional Definitif (FR-01 s.d. FR-14)
 
-Mengacu langsung pada dokumen resmi Pertemuan 6 (Halaman 4) dengan penegasan operasional. FR-11 s.d. FR-13 merupakan keputusan fitur tambahan yang disetujui untuk Hybrid AI Chatbot dan tidak mengubah FR-01 s.d. FR-10:
+Mengacu langsung pada dokumen resmi Pertemuan 6 (Halaman 4) dengan penegasan operasional. FR-11 s.d. FR-13 merupakan keputusan fitur tambahan untuk Hybrid AI Chatbot, dan FR-14 adalah keputusan fitur Registrasi Pelapor; keduanya tidak mengubah FR-01 s.d. FR-10:
 
 | ID | Kebutuhan Fungsional | Aktor Terkait | Kriteria Penerimaan Awal (Dapat Diuji) |
 |:---:|:---|:---:|:---|
@@ -90,6 +90,7 @@ Mengacu langsung pada dokumen resmi Pertemuan 6 (Halaman 4) dengan penegasan ope
 | **FR-11** | Sistem menyediakan Hybrid AI Chatbot berbasis kategori K1-K7 untuk FAQ dan pertanyaan bebas Pelapor. | Pelapor | Jawaban FAQ dicari lebih dahulu menggunakan pencocokan keyword/overlap tanpa dependency baru; threshold 0,60, minimal 2 token, margin ambiguitas 0,10, exact keyword prioritas; Gemini hanya fallback. Chat anonim diizinkan tetapi riwayatnya tidak disimpan. |
 | **FR-12** | Admin Sarpras dapat mengelola FAQ per kategori K1-K7. | Admin Sarpras | Admin dapat membuat, mengubah, menonaktifkan, dan mengurutkan FAQ pada kategori K1-K7. Kategori resmi K1-K7 tidak dapat ditambah, diubah kodenya, atau dihapus. |
 | **FR-13** | Sistem menyimpan Chat Log untuk Pelapor terautentikasi dan menyediakan akses baca sesuai peran. | Pelapor, Admin Sarpras | Pelapor hanya dapat membaca Chat Log miliknya; Admin Sarpras dapat membaca seluruh Chat Log; Teknisi dan Pimpinan/Kaprodi tidak memiliki akses. Chat Log disimpan maksimal 90 hari; pertanyaan maksimal 1000 karakter dan jawaban maksimal 2000 karakter. |
+| **FR-14** | Sistem menyediakan registrasi akun Pelapor mandiri. | Pelapor | Form nama lengkap, NIM 10 digit, program studi, angkatan 2000-2026, email unik case-insensitive, password, dan konfirmasi password; role selalu `reporter`; akun langsung aktif; password scrypt 12-128; CSRF wajib; rate limit 10/IP/jam dan 3/NIM/jam; sukses diarahkan ke login tanpa auto-login; tidak ada OTP, verifikasi email, atau reset password. |
 
 ---
 
@@ -213,6 +214,28 @@ Tahapan pipeline NLP teks keluhan:
 | Kelola FAQ per K1-K7 | Tidak | Ya | Tidak | Tidak |
 | Baca Chat Log | Miliknya | Semua | Tidak | Tidak |
 
+#### M. Registrasi Akun Pelapor (FR-14)
+
+**Tujuan:** memungkinkan Pelapor membuat akun sendiri tanpa OTP atau verifikasi email, sementara akun staf tetap dikelola operator melalui CLI.
+
+**Keputusan fitur yang mengikat:**
+
+1. **Staf lebih dulu.** Akun staf diprovisioning melalui CLI sebelum registrasi Pelapor dibuka. Username staf tetap unik global.
+2. **Hanya role reporter.** Registrasi tidak menerima role dari request dan selalu membuat `role="reporter"`.
+3. **Form registrasi.** Nama lengkap, NIM 10 digit, program studi, angkatan, email pribadi, password, dan konfirmasi password.
+4. **NIM.** NIM wajib 10 digit, unik global, dan menjadi identitas login Pelapor baru. NIM tidak disimpan sebagai username.
+5. **Program studi.** Disimpan sebagai kode `STI`, `TI`, `TM`, `TE`, atau `TRM`.
+6. **Angkatan.** Wajib 4 digit tahun pada rentang 2000-2026.
+7. **Email.** Wajib, lowercase, format valid, dan unik case-insensitive. Email untuk kontak/calon pemulihan, bukan verifikasi identitas.
+8. **Duplikat NIM/email.** Pesan duplikat eksplisit ditampilkan; tidak ada pembuatan akun jika NIM atau email sudah dipakai.
+9. **Keamanan password.** Password 12-128 karakter dan disimpan sebagai hash scrypt; password/hash tidak boleh dicatat atau dikembalikan ke klien.
+10. **CSRF dan rate limit.** Form wajib CSRF. Registrasi dibatasi 10 percobaan per IP per jam dan 3 percobaan per NIM per jam. Limiter bersifat in-memory per proses.
+11. **Username internal.** Username Pelapor baru dibuat acak dan tidak memakai NIM. Akun Pelapor lama tetap login menggunakan username lama.
+12. **Akun langsung aktif.** Registrasi sukses membuat akun aktif dan diarahkan ke `/auth/pelapor/login`; tidak ada auto-login.
+13. **Tanpa pemulihan akun.** Tidak ada OTP, verifikasi email, atau reset password pada rilis ini.
+14. **Privasi NIM.** NIM hanya terlihat pada profil pemilik; dashboard, sapaan, dan Chat Log memakai nama lengkap/username internal.
+15. **Dampak laporan.** Laporan yang dibuat setelah login memakai `reporter_id` akun. Laporan anonim lama tidak ditautkan otomatis.
+
 ---
 
 ## 6. Out of Scope
@@ -257,7 +280,7 @@ Fitur dan batasan berikut **secara tegas tidak termasuk** dalam ruang lingkup pr
 |---|:---:|---|
 | **Waktu Inferensi Model** | $\le 2$ detik / keluhan | Diukur saat proses inferensi teks keluhan tunggal. |
 | **Waktu Pemuatan Dasbor** | $\le 3$ detik | Diuji pada beban data uji $\pm 1.000$ baris data keluhan di basis data. |
-| **Kelulusan Uji Fungsional** | $100\%$ | Seluruh skenario pengujian *black-box* fungsi utama (FR-01 s.d. FR-13) lulus uji. |
+| **Kelulusan Uji Fungsional** | $100\%$ | Seluruh skenario pengujian *black-box* fungsi utama (FR-01 s.d. FR-14) lulus uji. |
 | **Skor Kebergunaan (SUS)** | $\ge 68$ (*Above Average*) | Pengujian System Usability Scale (kuesioner 10 butir) kepada minimal 10 responden perwakilan (pelapor dan staf sarpras). |
 
 ---
@@ -272,7 +295,7 @@ Fitur dan batasan berikut **secara tegas tidak termasuk** dalam ruang lingkup pr
 
 ### 8.2 Autentikasi, Pembatasan Hak Akses (RBAC), dan Pengamanan Pelacakan Tiket
 * Pembatasan hak akses berbasis peran secara tegas di sisi server:
-  * *Pelapor:* Mengisi formulir pelaporan; dapat login dengan akun pelapor yang dibuat operator untuk menautkan laporan ke akunnya; memantau status laporannya sendiri via nomor/kode laporan dan token akses; memakai Hybrid AI Chatbot dan hanya dapat membaca Chat Log miliknya sendiri.
+  * *Pelapor:* Mengisi formulir pelaporan; dapat membuat akun melalui registrasi FR-14 atau menerima akun dari operator, lalu login untuk menautkan laporan ke akunnya; memantau status laporannya sendiri via nomor/kode laporan dan token akses; memakai Hybrid AI Chatbot dan hanya dapat membaca Chat Log miliknya sendiri. Registrasi wajib CSRF, memakai hash scrypt, dibatasi 10/IP/jam dan 3/username/jam, serta tidak menyediakan OTP, verifikasi email, atau reset password.
   * *Admin Sarpras:* Akses penuh verifikasi kategori, penugasan teknisi, pencarian/filter, membaca log audit (FR-09), dan ekspor ringkasan laporan. Admin juga mengelola FAQ chatbot per kategori K1-K7 dan dapat membaca seluruh Chat Log. Admin **tidak mengubah daftar kategori resmi K1-K7** melalui fitur chatbot.
   * *Teknisi:* Akses terbatas hanya pada daftar tugas penanganan yang diberikan kepadanya dan pembaruan status pengerjaan sesuai aturan transisi yang divalidasi. Teknisi **tidak memiliki hak akses** ke dasbor analitik eksekutif, **tidak memiliki hak akses** membaca log audit sistem, dan **tidak memiliki hak akses** ke Chat Log chatbot.
   * *Pimpinan Fakultas / Kaprodi:* Akses baca (*read-only*) terhadap statistik agregat dasbor pemantauan internal (FR-07). Tidak memiliki akses pencarian/filter tiket individual (FR-08), data tiket operasional, maupun Chat Log chatbot.
@@ -350,7 +373,7 @@ Kelancaran penyelesaian proyek bergantung pada:
 ## 10. Notes
 
 ### 10.1 Prioritas Fitur (Pendekatan MoSCoW)
-Berdasarkan dokumen Pertemuan 4 (Tabel 4.1), Pertemuan 6 (FR-01 s.d. FR-10), dan keputusan fitur tambahan FR-11 s.d. FR-13:
+Berdasarkan dokumen Pertemuan 4 (Tabel 4.1), Pertemuan 6 (FR-01 s.d. FR-10), dan keputusan fitur tambahan FR-11 s.d. FR-14:
 
 * **Must Have (Prioritas Utama — Wajib Selesai):**
   * FR-01: Formulir pelaporan keluhan terstruktur (lokasi, deskripsi, foto opsional; isian kategori pelapor opsional).
@@ -367,6 +390,7 @@ Berdasarkan dokumen Pertemuan 4 (Tabel 4.1), Pertemuan 6 (FR-01 s.d. FR-10), dan
   * FR-08: Pencarian dan filter tiket operasional multi-kriteria pada `/admin/tiket` untuk Admin Sarpras.
   * FR-09: Pencatatan log riwayat perubahan kategori dan status (*audit trail* operasional; hak baca dibatasi untuk Admin Sarpras).
   * FR-11 s.d. FR-13: Hybrid AI Chatbot berbasis kategori K1-K7, pengelolaan FAQ oleh Admin Sarpras, dan Chat Log dengan retensi 90 hari (prioritas implementasi P2 pada TASKS Fase 9).
+  * FR-14: Registrasi akun Pelapor mandiri dengan username global unik, rate limit 10/IP/jam dan 3/username/jam, serta tanpa OTP/verifikasi email/reset password.
   * Penandaan khusus (*flagging*) terhadap keluhan dengan probabilitas di bawah ambang keyakinan.
   * Penandaan prioritas keluhan berdasarkan kata kunci darurat (misal: "korsleting", "bocor", "padam").
 

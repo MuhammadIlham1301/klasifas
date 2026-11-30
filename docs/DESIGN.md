@@ -161,18 +161,28 @@ Motion & Interaction adalah spesifikasi lintas halaman, bukan halaman/fitur prod
 - Hindari angka contoh yang tampak seperti data produksi; labeli data sampel dengan jelas.
 - Tidak mengakses detail identitas, Audit Log operasional, FAQ admin, atau Chat Log chatbot.
 
-### 4.5 Login Staf dan Pelapor
+### 4.5 Login Staf, Login Pelapor, dan Registrasi Pelapor
 
 - Satu halaman autentikasi untuk Admin Sarpras, Teknisi, dan Pimpinan/Kaprodi.
 - Halaman login pelapor terpisah dari login staf. Pelapor tidak diarahkan ke login staf.
 - Login pelapor memakai pola form, CSRF, dan pesan gagal generik yang sama dengan login staf.
 - Sesi pelapor terpisah dan tidak menampilkan navigasi internal staf.
 - Saat sesi pelapor aktif, halaman pelaporan menampilkan identitas pelapor dan tombol Logout POST ber-CSRF; badge "Tanpa login" hanya untuk pengunjung anonim.
-- Halaman login pelapor menyediakan tautan "Login sebagai Staf" ke `/auth/login` di bawah form dan akses "Laporkan tanpa login" ke `/lapor`.
+- Halaman login pelapor menyediakan tautan "Login sebagai Staf" ke `/auth/login` di bawah form, akses "Laporkan tanpa login" ke `/lapor`, dan tautan "Daftar akun pelapor" ke `/auth/pelapor/daftar`.
 - Halaman login staf menyediakan tautan "Login sebagai Pelapor" ke `/auth/pelapor/login` di bawah form.
+- Field login Pelapor menerima NIM 10 digit; akun Pelapor lama tetap dapat memakai username lama.
 - Field dan aturan validasi harus mengikuti mekanisme autentikasi Flask yang sudah ada.
-- Jangan menambahkan SSO, integrasi direktori, registrasi publik, reset password, MFA, atau aturan password baru jika belum ada di proyek.
-- Pesan gagal login tidak boleh membocorkan apakah username terdaftar.
+- Halaman registrasi Pelapor memakai pola form dan CSRF login: nama lengkap, NIM 10 digit, program studi, angkatan, email pribadi, password, konfirmasi password.
+- Registrasi hanya untuk role `reporter`; akun staf tidak memiliki form registrasi dan tetap dibuat melalui CLI sebelum registrasi publik dibuka.
+- NIM unik global dan tidak dipakai sebagai username. Username Pelapor baru dibuat acak; akun lama tetap memakai username.
+- Program studi dropdown: STI, Teknik Informatika, Teknik Mesin, Teknik Elektro, Teknologi Rekayasa Mekatronika; simpan kode STI/TI/TM/TE/TRM.
+- Angkatan 4 digit tahun 2000-2026. Email wajib, lowercase, dan unik case-insensitive.
+- Password 12-128 karakter. Registrasi memakai rate limit 10/IP/jam dan 3/NIM/jam; pesan duplikat NIM/email eksplisit.
+- Registrasi sukses diarahkan ke login Pelapor; tidak ada auto-login. Akun langsung aktif.
+- NIM hanya tampil pada profil pemilik. Dashboard, sapaan, dan Chat Log memakai nama lengkap/username internal.
+- Tidak ada OTP, verifikasi email, atau reset password pada alur ini.
+- Jangan menambahkan SSO, integrasi direktori, MFA, atau aturan password baru di luar keputusan FR-14.
+- Pesan gagal login tidak boleh membocorkan apakah identifier terdaftar; registrasi tetap menampilkan pesan duplikat eksplisit sesuai keputusan FR-14.
 
 ### 4.6 Hybrid AI Chatbot (FR-11 s.d. FR-13)
 

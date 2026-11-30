@@ -42,6 +42,9 @@
                 <h2 id="reporter-status-title">Anda sudah login sebagai</h2>
                 <p class="kf-login-status__name">{{ reporter.full_name }}</p>
                 <p class="kf-login-status__role">(Pelapor)</p>
+                {% if reporter.nim %}
+                <p class="kf-login-status__role">NIM: {{ reporter.nim }}</p>
+                {% endif %}
                 <div class="d-flex flex-wrap gap-2 justify-content-center mb-3">
                     <a href="{{ url_for('report.report_form') }}" class="btn kf-btn-primary">
                         <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
@@ -105,9 +108,9 @@
                     <div class="kf-login-context__notice">
                         <i class="bi bi-info-circle" aria-hidden="true"></i>
                         <p>
-                            <strong>Perhatian:</strong> Akun pelapor dibuat oleh pengelola
-                            KlasiFas. Tidak ada pendaftaran akun secara mandiri.
-                            Jika tidak memiliki akun, gunakan
+                            <strong>Belum punya akun?</strong>
+                            <a href="{{ url_for('auth.reporter_register') }}">Daftar akun pelapor</a>.
+                            Jika hanya ingin melapor tanpa akun, gunakan
                             <a href="{{ url_for('report.report_form') }}">Laporkan tanpa login</a>.
                         </p>
                     </div>
@@ -117,7 +120,7 @@
                     <div>
                         <div class="kf-login-form-panel__header">
                             <h2 id="reporter-form-title">Login Pelapor KlasiFas</h2>
-                            <p>Gunakan akun pelapor yang diberikan oleh pengelola KlasiFas.</p>
+                            <p>Gunakan akun pelapor yang sudah terdaftar atau daftar akun baru.</p>
                         </div>
 
                         <form method="post" action="{{ url_for('auth.reporter_login') }}" class="kf-login-form">
@@ -125,7 +128,7 @@
 
                             <div class="kf-login-field">
                                 <label for="username" class="form-label">
-                                    Username
+                                    NIM / Username Akun Lama
                                     <span class="kf-required" aria-hidden="true">*</span>
                                     <span class="visually-hidden">(wajib)</span>
                                 </label>
@@ -138,12 +141,12 @@
                                         autocomplete="username"
                                         required
                                         class="form-control"
-                                        placeholder="Masukkan username pelapor"
+                                        placeholder="Masukkan NIM 10 digit atau username lama"
                                         aria-describedby="username-help"
                                     >
                                 </div>
                                 <div id="username-help" class="form-text">
-                                    Gunakan akun pelapor yang terdaftar pada sistem KlasiFas FTII UHAMKA.
+                                    Gunakan NIM 10 digit. Akun Pelapor lama dapat memakai username lama.
                                 </div>
                             </div>
 
@@ -189,6 +192,14 @@
                                 <i class="bi bi-arrow-right" aria-hidden="true"></i>
                             </button>
                         </form>
+
+                        <p class="kf-login-switch-link">
+                            <span>Belum punya akun?</span>
+                            <a id="reporter-register-link" href="{{ url_for('auth.reporter_register') }}">
+                                <i class="bi bi-person-plus" aria-hidden="true"></i>
+                                Daftar akun pelapor
+                            </a>
+                        </p>
 
                         <p class="kf-login-switch-link">
                             <span>Anda staf internal?</span>
