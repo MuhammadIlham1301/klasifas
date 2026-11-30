@@ -1,7 +1,7 @@
 """create FAQ and Chat Log tables for the hybrid chatbot
 
 Revision ID: 0004_hybrid_chatbot
-Revises: 0003_add_ticket_photo_constraints
+Revises: 0003_ticket_photo_bridge
 Create Date: 2026-11-29
 
 Tabel baru untuk FR-11/FR-12/FR-13. Kategori K1-K7 tidak diubah.
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = "0004_hybrid_chatbot"
-down_revision = "0003_add_ticket_photo_constraints"
+down_revision = "0003_ticket_photo_bridge"
 branch_labels = None
 depends_on = None
 

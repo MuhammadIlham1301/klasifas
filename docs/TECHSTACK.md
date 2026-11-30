@@ -504,8 +504,8 @@ Status: **diimplementasikan di working tree**; verifikasi targeted dan full regr
 | `app/templates/admin/faq_list.html`, `faq_form.html`, `chat_log.html` | Ada | UI Admin Sarpras. |
 | `app/templates/reporter/chat_log.html` | Ada | UI Chat Log milik Pelapor. |
 | `migrations/versions/0003_ticket_photo_constraints.py` | Ada | DDL constraint foto tiket dengan revision ID pendek `0003_ticket_photo_constraints`. |
-| `migrations/versions/0003_add_ticket_photo_constraints.py` | Ada | Bridge no-op dari `0003_ticket_photo_constraints` ke `0003_add_ticket_photo_constraints` agar DB dengan ID lama maupun baru tetap kompatibel. |
-| `migrations/versions/0004_hybrid_chatbot.py` | Ada | Tabel `faqs` dan `chat_logs`; `down_revision = "0003_add_ticket_photo_constraints"`. |
+| `migrations/versions/0003_add_ticket_photo_constraints.py` | Ada | Bridge no-op dari `0003_ticket_photo_constraints` ke `0003_ticket_photo_bridge` (24 karakter) agar revision ID muat pada `alembic_version.version_num` varchar(32). |
+| `migrations/versions/0004_hybrid_chatbot.py` | Ada | Tabel `faqs` dan `chat_logs`; `down_revision = "0003_ticket_photo_bridge"`. |
 | `app/routes/chatbot.py` | Ada | Perluas FAQ-first, kategori, persistensi, riwayat, guard JSON. |
 | `app/services/chatbot_service.py` | Ada | Perluas prompt dengan konteks kategori/FAQ dan fallback. |
 | `app/templates/components/_chatbot.html` | Ada | Tambah kategori, FAQ chip, tautan riwayat. |

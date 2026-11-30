@@ -136,13 +136,14 @@ def test_photo_migration_chain_and_sql_match_model():
     assert migration.PHOTO_MIME_CHECK_SQL == PHOTO_MIME_CHECK_SQL
 
 
-def test_photo_revision_alias_keeps_old_and_new_ids_compatible():
-    alias = _load_migration(
-        ALIAS_MIGRATION_FILE, "0003_add_ticket_photo_constraints"
+def test_photo_revision_bridge_uses_short_compatible_id():
+    bridge = _load_migration(
+        ALIAS_MIGRATION_FILE, "0003_ticket_photo_bridge"
     )
 
-    assert alias.revision == "0003_add_ticket_photo_constraints"
-    assert alias.down_revision == "0003_ticket_photo_constraints"
+    assert bridge.revision == "0003_ticket_photo_bridge"
+    assert len(bridge.revision) <= 32
+    assert bridge.down_revision == "0003_ticket_photo_constraints"
 
 
 def test_photo_migration_is_self_contained_and_names_constraints():

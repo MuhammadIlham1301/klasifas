@@ -426,7 +426,8 @@ def test_alembic_script_directory_has_single_head():
 
     assert script.get_heads() == ["0004_hybrid_chatbot"]
     assert script.get_revision("0003_ticket_photo_constraints") is not None
-    assert script.get_revision("0003_add_ticket_photo_constraints") is not None
+    assert script.get_revision("0003_ticket_photo_bridge") is not None
+    assert all(len(r.revision) <= 32 for r in script.walk_revisions())
 
 
 def test_hybrid_migration_is_self_contained():
@@ -435,7 +436,7 @@ def test_hybrid_migration_is_self_contained():
     )
     assert "from app.models" not in text
     assert "import app.models" not in text
-    assert 'down_revision = "0003_add_ticket_photo_constraints"' in text
+    assert 'down_revision = "0003_ticket_photo_bridge"' in text
     for table in ("faqs", "chat_logs"):
         assert f'"{table}"' in text
     for constraint in (
