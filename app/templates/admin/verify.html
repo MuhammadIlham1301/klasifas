@@ -17,7 +17,7 @@
             <p class="kf-page-heading__eyebrow mb-2">Portal Admin Sarpras</p>
             <h1 class="kf-page-heading__title">Tiket {{ ticket.ticket_code }}</h1>
             <p class="kf-page-heading__sub mb-0">
-                Dibuat pada {{ ticket.created_at.strftime('%d %B %Y, %H:%M WIB') if ticket.created_at else '-' }}
+                Dibuat pada {{ (ticket.created_at | wib).strftime('%d %B %Y, %H:%M') if ticket.created_at else '-' }} WIB
             </p>
         </div>
     </div>
@@ -317,7 +317,7 @@
                             {% for log in audit_logs %}
                             <tr>
                                 <td class="text-nowrap text-secondary">
-                                    {{ log.created_at.strftime('%d/%m/%y %H:%M') if log.created_at else '-' }}
+                                    {{ (log.created_at | wib).strftime('%d/%m/%y %H:%M') if log.created_at else '-' }} WIB
                                 </td>
                                 <td>
                                     <div>

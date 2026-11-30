@@ -19,7 +19,7 @@
             <p class="kf-page-heading__eyebrow mb-2">Portal Teknisi</p>
             <h1 class="kf-page-heading__title">Rincian Tugas {{ ticket.ticket_code }}</h1>
             <p class="kf-page-heading__sub mb-0">
-                Dilaporkan pada {{ ticket.created_at.strftime('%d/%m/%Y %H:%M') if ticket.created_at else '-' }} WIB
+                Dilaporkan pada {{ (ticket.created_at | wib).strftime('%d/%m/%Y %H:%M') if ticket.created_at else '-' }} WIB
             </p>
         </div>
     </div>
@@ -178,7 +178,7 @@
                     <div class="col-12">
                         <dt class="text-secondary small fw-normal mb-1">Waktu Penyelesaian</dt>
                         <dd class="fw-semibold text-dark mb-0">
-                            {{ ticket.resolved_at.strftime('%d/%m/%Y, %H:%M WIB') if ticket.resolved_at else '-' }}
+                            {{ (ticket.resolved_at | wib).strftime('%d/%m/%Y, %H:%M') if ticket.resolved_at else '-' }} WIB
                         </dd>
                     </div>
                     <div class="col-12">

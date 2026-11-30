@@ -105,7 +105,7 @@
                     <tr>
                         <!-- Waktu -->
                         <td class="text-nowrap text-secondary">
-                            {{ t.created_at.strftime('%d/%m/%Y %H:%M') if t.created_at else '-' }} WIB
+                            {{ (t.created_at | wib).strftime('%d/%m/%Y %H:%M') if t.created_at else '-' }} WIB
                         </td>
 
                         <!-- Kode Tiket -->

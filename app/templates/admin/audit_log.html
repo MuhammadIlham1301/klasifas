@@ -103,7 +103,7 @@
                         <span class="text-muted small">ID: {{ log.ticket_id }}</span>
                     {% endif %}
                     <div class="small text-secondary">
-                        {{ log.created_at.strftime('%d/%m/%Y %H:%M') if log.created_at else '-' }} WIB
+                        {{ (log.created_at | wib).strftime('%d/%m/%Y %H:%M') if log.created_at else '-' }} WIB
                     </div>
                 </div>
                 <div>
@@ -221,7 +221,7 @@
                     <tr>
                         <!-- Waktu -->
                         <td class="text-nowrap text-secondary">
-                            {{ log.created_at.strftime('%d/%m/%Y %H:%M') if log.created_at else '-' }} WIB
+                            {{ (log.created_at | wib).strftime('%d/%m/%Y %H:%M') if log.created_at else '-' }} WIB
                         </td>
 
                         <!-- Tiket -->

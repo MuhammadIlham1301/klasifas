@@ -236,7 +236,7 @@
                         <div>
                             <code class="fs-6">{{ t.ticket_code }}</code>
                             <div class="small text-secondary">
-                                {{ t.created_at.strftime('%d/%m/%Y %H:%M') if t.created_at else '-' }}
+                                {{ (t.created_at | wib).strftime('%d/%m/%Y %H:%M') if t.created_at else '-' }} WIB
                             </div>
                         </div>
                         {{ status_badge(t.status) }}
@@ -342,7 +342,7 @@
                             <td>
                                 <div class="kf-queue-code-wrap">
                                     <code class="kf-queue-code">{{ t.ticket_code }}</code>
-                                    <span class="kf-queue-time">{{ t.created_at.strftime('%d/%m/%Y %H:%M') if t.created_at else '-' }}</span>
+                                    <span class="kf-queue-time">{{ (t.created_at | wib).strftime('%d/%m/%Y %H:%M') if t.created_at else '-' }} WIB</span>
                                 </div>
                             </td>
                             <td>
