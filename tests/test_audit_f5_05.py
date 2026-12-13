@@ -503,8 +503,33 @@ def test_audit_log_displays_technician_assignment_details(client):
     assert resp.status_code == 200
     assert "Penugasan Teknisi" in resp.text
     assert "Belum ditugaskan" in resp.text
+    assert "Pengguna teknisi_lapangan" in resp.text
+    assert tech.username in resp.text
+    assert f"#{tech.id}" in resp.text
     assert str(tech.id) in resp.text
     assert "Ditugaskan untuk perbaikan mendesak" in resp.text
+
+
+def test_audit_log_technician_assignment_fallback_id_when_user_missing(client):
+    """Tampilkan fallback ID bila akun teknisi pada entri audit tidak ditemukan."""
+    admin = _login_as(client, "admin_sarpras")
+    ticket = _create_dummy_ticket()
+
+    _create_audit_log(
+        ticket_id=ticket.id,
+        actor_user_id=admin.id,
+        actor_role=admin.role,
+        action="technician_assigned",
+        field_name="assigned_technician_id",
+        old_value=None,
+        new_value="987654",
+    )
+    db.session.commit()
+
+    resp = client.get("/admin/audit-log")
+    assert resp.status_code == 200
+    assert "Penugasan Teknisi" in resp.text
+    assert "ID: 987654" in resp.text
 
 
 # ==============================================================================

@@ -19,6 +19,7 @@ from app.models.ticket import TICKET_STATUSES, Ticket
 from app.services.audit_service import (
     VALID_AUDIT_ACTIONS,
     get_all_categories_map,
+    get_all_technicians_map,
     get_audit_logs_paginated,
     parse_and_validate_audit_filter_params,
 )
@@ -128,12 +129,14 @@ def verify_ticket_form(ticket_id: int):
 
     categories = get_active_categories()
     technicians = get_active_technicians()
+    technicians_map = get_all_technicians_map()
     audit_logs = get_ticket_audit_logs(ticket_id)
     return render_template(
         "admin/verify.html",
         ticket=ticket,
         categories=categories,
         technicians=technicians,
+        technicians_map=technicians_map,
         audit_logs=audit_logs,
     )
 
@@ -286,11 +289,13 @@ def audit_log_list():
             logs=[],
             active_filters=form_filters,
             categories={},
+            technicians_map={},
             valid_actions=VALID_AUDIT_ACTIONS,
         )
 
     # 3. Panggil query basis data HANYA setelah seluruh validasi filter berhasil
     all_categories = get_all_categories_map()
+    all_technicians = get_all_technicians_map()
     pagination = get_audit_logs_paginated(
         page=validated_params["page"],
         per_page=validated_params["per_page"],
@@ -310,6 +315,7 @@ def audit_log_list():
         logs=pagination.items if pagination else [],
         active_filters=active_filters,
         categories=all_categories,
+        technicians_map=all_technicians,
         valid_actions=VALID_AUDIT_ACTIONS,
     )
 

@@ -169,15 +169,29 @@
                         <ins class="text-decoration-none">{{ status_badge(log.new_value) }}</ins>
                     </div>
                 {% elif log.action == 'technician_assigned' %}
+                    {% set old_tech_id = log.old_value|int if (log.old_value and log.old_value.isdigit()) else None %}
+                    {% set new_tech_id = log.new_value|int if (log.new_value and log.new_value.isdigit()) else None %}
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <span class="visually-hidden">Nilai lama:</span>
                         <del class="text-muted">
-                            {{ log.old_value or 'Belum ditugaskan' }}
+                            {% if old_tech_id and old_tech_id in technicians_map %}
+                                {{ technicians_map[old_tech_id].full_name }} ({{ technicians_map[old_tech_id].username }}) #{{ log.old_value }}
+                            {% elif log.old_value %}
+                                ID: {{ log.old_value }}
+                            {% else %}
+                                Belum ditugaskan
+                            {% endif %}
                         </del>
                         <span class="text-secondary" aria-hidden="true">&rarr;</span>
                         <span class="visually-hidden">Nilai baru:</span>
                         <ins class="fw-semibold text-dark text-decoration-none">
-                            {{ log.new_value or '-' }}
+                            {% if new_tech_id and new_tech_id in technicians_map %}
+                                {{ technicians_map[new_tech_id].full_name }} ({{ technicians_map[new_tech_id].username }}) #{{ log.new_value }}
+                            {% elif log.new_value %}
+                                ID: {{ log.new_value }}
+                            {% else %}
+                                -
+                            {% endif %}
                         </ins>
                     </div>
                 {% else %}
@@ -303,15 +317,29 @@
                                     <ins class="text-decoration-none">{{ status_badge(log.new_value) }}</ins>
                                 </div>
                             {% elif log.action == 'technician_assigned' %}
+                                {% set old_tech_id = log.old_value|int if (log.old_value and log.old_value.isdigit()) else None %}
+                                {% set new_tech_id = log.new_value|int if (log.new_value and log.new_value.isdigit()) else None %}
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <span class="visually-hidden">Nilai lama:</span>
                                     <del class="text-muted">
-                                        {{ log.old_value or 'Belum ditugaskan' }}
+                                        {% if old_tech_id and old_tech_id in technicians_map %}
+                                            {{ technicians_map[old_tech_id].full_name }} ({{ technicians_map[old_tech_id].username }}) #{{ log.old_value }}
+                                        {% elif log.old_value %}
+                                            ID: {{ log.old_value }}
+                                        {% else %}
+                                            Belum ditugaskan
+                                        {% endif %}
                                     </del>
                                     <span class="text-secondary" aria-hidden="true">&rarr;</span>
                                     <span class="visually-hidden">Nilai baru:</span>
                                     <ins class="fw-semibold text-dark text-decoration-none">
-                                        {{ log.new_value or '-' }}
+                                        {% if new_tech_id and new_tech_id in technicians_map %}
+                                            {{ technicians_map[new_tech_id].full_name }} ({{ technicians_map[new_tech_id].username }}) #{{ log.new_value }}
+                                        {% elif log.new_value %}
+                                            ID: {{ log.new_value }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
                                     </ins>
                                 </div>
                             {% else %}

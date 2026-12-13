@@ -350,6 +350,30 @@
                                         <span class="text-secondary">&rarr;</span>
                                         {{ status_badge(log.new_value) }}
                                     </div>
+                                    {% elif log.action == 'technician_assigned' %}
+                                    <div>
+                                        <del class="text-danger">
+                                            {% set old_tech_id = log.old_value|int if (log.old_value and log.old_value.isdigit()) else None %}
+                                            {% if old_tech_id and old_tech_id in technicians_map %}
+                                                {{ technicians_map[old_tech_id].full_name }} ({{ technicians_map[old_tech_id].username }}) #{{ log.old_value }}
+                                            {% elif log.old_value %}
+                                                ID: {{ log.old_value }}
+                                            {% else %}
+                                                Belum ditugaskan
+                                            {% endif %}
+                                        </del>
+                                        &rarr;
+                                        <strong class="text-success">
+                                            {% set new_tech_id = log.new_value|int if (log.new_value and log.new_value.isdigit()) else None %}
+                                            {% if new_tech_id and new_tech_id in technicians_map %}
+                                                {{ technicians_map[new_tech_id].full_name }} ({{ technicians_map[new_tech_id].username }}) #{{ log.new_value }}
+                                            {% elif log.new_value %}
+                                                ID: {{ log.new_value }}
+                                            {% else %}
+                                                -
+                                            {% endif %}
+                                        </strong>
+                                    </div>
                                     {% else %}
                                     <div>
                                         <del class="text-danger">{{ log.old_value or '-' }}</del>

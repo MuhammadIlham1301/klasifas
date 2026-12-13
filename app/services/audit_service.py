@@ -9,6 +9,7 @@ from app.extensions import db
 from app.models.audit_log import AUDIT_ACTIONS, AuditLog
 from app.models.category import Category
 from app.models.ticket import Ticket
+from app.models.user import User
 
 MAX_AUDIT_NOTE_LENGTH = 1000
 MAX_PAGE = 10_000
@@ -166,6 +167,18 @@ def get_all_categories_map() -> dict[int, Category]:
     """
     categories = db.session.scalars(select(Category)).all()
     return {cat.id: cat for cat in categories}
+
+
+def get_all_technicians_map() -> dict[int, User]:
+    """
+    Ambil seluruh akun role 'teknisi' (aktif maupun nonaktif) untuk resolusi nama
+    pada rincian audit penugasan. Akun nonaktif disertakan agar entri audit lama
+    tetap dapat ditampilkan namanya.
+    """
+    technicians = db.session.scalars(
+        select(User).where(User.role == "teknisi")
+    ).all()
+    return {tech.id: tech for tech in technicians}
 
 
 def parse_and_validate_audit_filter_params(
