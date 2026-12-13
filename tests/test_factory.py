@@ -1,14 +1,16 @@
 import importlib
 import os
-import sys
 from datetime import timedelta
 from unittest.mock import patch
 import pytest
 import dotenv
 
+import app as app_package
+import app.config as app_config_module
+
 
 @pytest.fixture(autouse=True)
-def isolate_factory_environment(monkeypatch):
+def isolate_factory_environment():
     """
     Fixture isolasi hermetik factory:
     1. Mematikan pembacaan disk oleh load_dotenv.
@@ -16,31 +18,32 @@ def isolate_factory_environment(monkeypatch):
     3. Menyetel SECRET_KEY valid secara default untuk pengujian factory.
     4. Menyetel DEV_DATABASE_URL dan TEST_DATABASE_URL sesuai placeholder standar.
     5. Membersihkan FLASK_CONFIG dan DATABASE_URL.
-    6. Teardown: membersihkan sys.modules['app.config'] dan sys.modules['app'].
+    6. Teardown: memulihkan environment lalu memuat ulang modul global dari env nyata
+       agar test berikutnya tidak mewarisi konfigurasi dummy.
     """
-    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "true")
-    monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: False)
+    saved_environ = dict(os.environ)
+    saved_load_dotenv = dotenv.load_dotenv
 
-    # Kunci default 64 hex yang valid untuk pengujian fungsionalitas factory
+    dotenv.load_dotenv = lambda *args, **kwargs: False
+    os.environ["PYTHON_DOTENV_DISABLED"] = "true"
+
     valid_key = "0123456789abcdef" * 4
-    monkeypatch.setenv("SECRET_KEY", valid_key)
+    os.environ["SECRET_KEY"] = valid_key
 
-    # Default database placeholders untuk mode development dan testing
-    monkeypatch.setenv("DEV_DATABASE_URL", "postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_dev_db")
-    monkeypatch.setenv("TEST_DATABASE_URL", "postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_test_db")
+    os.environ["DEV_DATABASE_URL"] = "postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_dev_db"
+    os.environ["TEST_DATABASE_URL"] = "postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_test_db"
 
-    # Pastikan FLASK_CONFIG dan DATABASE_URL bersih
-    monkeypatch.delenv("FLASK_CONFIG", raising=False)
-    monkeypatch.delenv("DATABASE_URL", raising=False)
+    os.environ.pop("FLASK_CONFIG", None)
+    os.environ.pop("DATABASE_URL", None)
 
-    yield
-
-    # Teardown: pastikan package 'app' dan modul 'app.config' dibersihkan
-    if 'app' in sys.modules:
-        if hasattr(sys.modules['app'], 'config'):
-            delattr(sys.modules['app'], 'config')
-        sys.modules.pop('app', None)
-    sys.modules.pop('app.config', None)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved_environ)
+        dotenv.load_dotenv = saved_load_dotenv
+        importlib.reload(app_config_module)
+        importlib.reload(app_package)
 
 
 def get_isolated_factory():

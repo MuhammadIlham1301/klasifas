@@ -4,6 +4,7 @@ Password selalu dimasukkan lewat prompt tersembunyi; password maupun hash
 tidak pernah dicetak.
 """
 import click
+from datetime import datetime, timezone
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
@@ -146,7 +147,17 @@ def create_reporter(username: str, full_name: str) -> None:
     show_default=True,
     help="Masa retensi maksimum dalam hari.",
 )
-def purge_chat_logs(batch_size: int, retention_days: int) -> None:
+@click.option(
+    "--now",
+    "now",
+    type=click.DateTime(),
+    default=None,
+    help=(
+        "Waktu acuan UTC (format 2026-01-31 atau 2026-01-31T08:15:00) untuk "
+        "pengujian/backfill. Default: waktu server saat ini."
+    ),
+)
+def purge_chat_logs(batch_size: int, retention_days: int, now) -> None:
     """Hapus fisik Chat Log yang melewati masa retensi 90 hari secara bertahap."""
     if batch_size < MIN_PURGE_BATCH_SIZE or batch_size > MAX_PURGE_BATCH_SIZE:
         raise click.ClickException(
@@ -157,8 +168,18 @@ def purge_chat_logs(batch_size: int, retention_days: int) -> None:
             f"Retention days harus antara 1 sampai {CHAT_LOG_RETENTION_DAYS} hari."
         )
 
+    now_utc = None
+    if now is not None:
+        now_utc = (
+            now.replace(tzinfo=timezone.utc)
+            if now.tzinfo is None
+            else now.astimezone(timezone.utc)
+        )
+        if now_utc > datetime.now(timezone.utc):
+            raise click.ClickException("Waktu acuan '--now' tidak boleh di masa depan.")
+
     summary = purge_expired_chat_logs(
-        batch_size=batch_size, retention_days=retention_days
+        batch_size=batch_size, retention_days=retention_days, now=now_utc
     )
     click.echo(
         "purge-chat-logs selesai: "

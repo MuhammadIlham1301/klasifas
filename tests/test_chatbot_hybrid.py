@@ -333,17 +333,35 @@ def test_90_day_retention_read_filter_and_purge_cli_89_90_91_days(app):
         question="Isi sensitif CLI test",
         answer="Jawaban sensitif",
         source="faq",
-        created_at=datetime.now(timezone.utc) - timedelta(days=95),
+        created_at=fixed_now - timedelta(days=95),
     )
     db.session.add(old_cli)
     db.session.commit()
 
     runner = app.test_cli_runner()
-    cli_res = runner.invoke(args=["purge-chat-logs", "--batch-size", "500"])
+    cli_res = runner.invoke(
+        args=[
+            "purge-chat-logs",
+            "--batch-size",
+            "500",
+            "--now",
+            fixed_now.strftime("%Y-%m-%dT%H:%M:%S"),
+        ]
+    )
     assert cli_res.exit_code == 0
     assert "deleted=1" in cli_res.output
     assert "Isi sensitif CLI test" not in cli_res.output
     assert "retention_rep" not in cli_res.output
+
+
+def test_purge_cli_rejects_future_now(app):
+    runner = app.test_cli_runner()
+    future = (datetime.now(timezone.utc) + timedelta(days=1)).strftime(
+        "%Y-%m-%dT%H:%M:%S"
+    )
+    cli_res = runner.invoke(args=["purge-chat-logs", "--now", future])
+    assert cli_res.exit_code != 0
+    assert "masa depan" in cli_res.output
 
 
 def test_faq_context_is_bounded_to_candidates_and_prompt(app):

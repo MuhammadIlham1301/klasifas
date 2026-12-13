@@ -1,10 +1,15 @@
-import importlib
+import importlib.util
+import itertools
 import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 import pytest
 import dotenv
+
+_CONFIG_SOURCE = Path(__file__).resolve().parents[1] / "app" / "config.py"
+_CONFIG_MODULE_COUNTER = itertools.count()
 
 
 @pytest.fixture(autouse=True)
@@ -14,7 +19,7 @@ def isolate_environment(monkeypatch):
     1. Mematikan pembacaan disk oleh load_dotenv.
     2. Menyetel PYTHON_DOTENV_DISABLED=true.
     3. Membersihkan environment dari variabel sebelumnya.
-    4. Teardown: membersihkan sys.modules['app.config'] dan atribut package 'app'.
+    4. Teardown: monkeypatch memulihkan environment secara otomatis.
     """
     monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "true")
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: False)
@@ -30,18 +35,19 @@ def isolate_environment(monkeypatch):
 
     yield
 
-    # Teardown: pastikan tidak ada state modul atau mock yang tertinggal
-    if 'app' in sys.modules:
-        if hasattr(sys.modules['app'], 'config'):
-            delattr(sys.modules['app'], 'config')
-        sys.modules.pop('app', None)
-    sys.modules.pop('app.config', None)
-
 
 def get_isolated_config():
-    """Helper untuk memuat modul app.config di bawah lingkungan monkeypatch aktif."""
-    import app.config
-    return importlib.reload(app.config)
+    """Muat salinan modul app.config terisolasi tanpa menyentuh sys.modules global.
+
+    ``importlib.reload(app.config)`` mengubah modul global dan meninggalkan nilai
+    ``SECRET_KEY`` kosong untuk test berikutnya. Memuat salinan modul mandiri
+    membuat setiap test melihat environment monkeypatch-nya sendiri tanpa residu.
+    """
+    module_name = f"_isolated_app_config_{next(_CONFIG_MODULE_COUNTER)}"
+    spec = importlib.util.spec_from_file_location(module_name, _CONFIG_SOURCE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 VALID_SECRET_KEY = "0123456789abcdef" * 4
