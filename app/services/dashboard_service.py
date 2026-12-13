@@ -4,6 +4,7 @@ Menyediakan kalkulasi metrik, distribusi kategori, tren waktu, dan lokasi
 secara murni read-only dengan proteksi privasi ketat (Zero PII).
 Mendukung penyaringan konsisten (periode, kategori, lokasi).
 """
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -16,6 +17,22 @@ from app.models.ticket import Ticket
 BUILDING_NAME_DEFAULT = "Gedung FTII"
 OFFICIAL_FLOORS = (1, 2, 3, 4)
 OFFICIAL_STATUSES = ("Baru", "Terverifikasi", "Diproses", "Selesai")
+
+# Awalan opsional pada nama ruang: "Ruang", "R", atau "R.".
+# "Lab"/"Laboratorium" sengaja tidak dihapus agar ruang berbeda tetap terpisah.
+_ROOM_PREFIX_PATTERN = re.compile(r"^(?:ruang\s+|r\.\s*|r\s+)", re.IGNORECASE)
+
+
+def normalize_room_key(room_name: str) -> str:
+    """
+    Kunci kanonik untuk pengelompokan nama ruang (read-side, tanpa ubah data).
+
+    Menyamakan kapitalisasi, spasi berlebih, dan awalan opsional "Ruang"/"R"/"R.".
+    Awalan "Lab"/"Laboratorium" tidak dihapus.
+    """
+    text = " ".join((room_name or "").split())
+    text = _ROOM_PREFIX_PATTERN.sub("", text, count=1)
+    return " ".join(text.split()).casefold()
 
 
 class DashboardFilterError(ValueError):
@@ -393,7 +410,7 @@ def get_location_distribution(
     )
     unspecified_room_count = s.execute(unspecified_stmt).scalar() or 0
 
-    # 3. Top rooms valid (ternormalisasi trim)
+    # 3. Top rooms valid: grup per kunci kanonik (trim + awalan opsional Ruang/R/R.)
     cleaned_room = func.trim(Ticket.room_name).label("cleaned_room")
     room_conditions = list(conditions)
     room_conditions.extend([
@@ -405,12 +422,35 @@ def get_location_distribution(
         select(cleaned_room, func.count(Ticket.id).label("room_count"))
         .where(*room_conditions)
         .group_by(cleaned_room)
-        .order_by(func.count(Ticket.id).desc(), cleaned_room.asc())
-        .limit(5)
+    )
+
+    grouped_rooms: dict[str, dict[str, object]] = {}
+    for r_name, r_count in s.execute(room_stmt).all():
+        key = normalize_room_key(r_name) or r_name
+        entry = grouped_rooms.get(key)
+        if entry is None:
+            grouped_rooms[key] = {
+                "label": r_name,
+                "label_count": r_count,
+                "count": r_count,
+            }
+        else:
+            entry["count"] = int(entry["count"]) + r_count
+            # Label representatif: nilai mentah dengan frekuensi terbanyak,
+            # tie-break leksikografis agar deterministik.
+            if r_count > entry["label_count"] or (
+                r_count == entry["label_count"] and r_name < entry["label"]
+            ):
+                entry["label"] = r_name
+                entry["label_count"] = r_count
+
+    ranked_rooms = sorted(
+        grouped_rooms.values(),
+        key=lambda item: (-int(item["count"]), str(item["label"]).casefold()),
     )
     top_rooms = [
-        {"room_name": r_name, "count": r_count}
-        for r_name, r_count in s.execute(room_stmt).all()
+        {"room_name": str(item["label"]), "count": int(item["count"])}
+        for item in ranked_rooms[:5]
     ]
 
     return {

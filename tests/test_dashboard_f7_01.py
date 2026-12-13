@@ -33,6 +33,7 @@ from app.services.dashboard_service import (
     get_dashboard_summary_kpi,
     get_location_distribution,
     get_ticket_trends,
+    normalize_room_key,
 )
 from app.utils.ticket_identity import generate_ticket_code
 
@@ -429,6 +430,42 @@ def test_location_distribution_null_and_whitespace_room_handling(app):
         # Seluruh spasi pada "Lab Jaringan" dinormalisasi menjadi 1 grup bernilai 3
         assert len(loc["top_rooms"]) == 1
         assert loc["top_rooms"][0] == {"room_name": "Lab Jaringan", "count": 3}
+
+
+def test_normalize_room_key_prefix_case_and_spacing():
+    """Helper kanonik menyamakan kapitalisasi, spasi, dan awalan Ruang/R/R."""
+    assert normalize_room_key("301") == "301"
+    assert normalize_room_key("Ruang 301") == "301"
+    assert normalize_room_key("ruang  301") == "301"
+    assert normalize_room_key("R 301") == "301"
+    assert normalize_room_key("R. 301") == "301"
+    assert normalize_room_key("R.301") == "301"
+    # Awalan Lab/Laboratorium tidak dihapus.
+    assert normalize_room_key("Lab 301") != normalize_room_key("301")
+    assert normalize_room_key("Laboratorium 301") != normalize_room_key("301")
+
+
+def test_location_distribution_room_prefix_variants_grouped(app):
+    """Skenario tambahan: variasi awalan Ruang/R/R. dihitung sebagai satu ruang."""
+    with app.app_context():
+        db.session.execute(delete(Ticket))
+        db.session.flush()
+
+        _create_test_ticket(floor_number=3, room_name="301")
+        _create_test_ticket(floor_number=3, room_name="Ruang 301")
+        _create_test_ticket(floor_number=3, room_name="ruang 301")
+        _create_test_ticket(floor_number=3, room_name="R 301")
+        _create_test_ticket(floor_number=3, room_name="R. 301")
+        # Ruang berbeda tidak boleh ikut tergabung.
+        _create_test_ticket(floor_number=3, room_name="Lab 301")
+
+        loc = get_location_distribution()
+
+        top = loc["top_rooms"]
+        by_room = {item["room_name"]: item["count"] for item in top}
+        assert by_room.get("301") == 5
+        assert by_room.get("Lab 301") == 1
+        assert len(top) == 2
 
 
 def test_privacy_strict_zero_pii_in_all_service_outputs(app):
