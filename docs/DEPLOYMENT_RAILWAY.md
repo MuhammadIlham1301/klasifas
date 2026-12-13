@@ -66,12 +66,18 @@ Setel variabel berikut pada tab **Variables** di service web Railway:
 3. **Isi Environment Variables:**
    - Masukkan `FLASK_CONFIG`, `SECRET_KEY`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`), `TRUSTED_PROXIES_COUNT=1`, serta variabel opsional seperti `GEMINI_API_KEY`.
 4. **Jalankan Migrasi Database:**
+   - **Jika database masih mencatat revision legacy `0003_add_ticket_photo_constraints`** (33 karakter), normalisasi dulu sebelum upgrade:
+     ```bash
+     flask --app wsgi:app adopt-legacy-revision
+     ```
+     Perintah ini idempoten: hanya mengubah baris `alembic_version` yang tepat bernilai `0003_add_ticket_photo_constraints` menjadi `0003_ticket_photo_constraints`, setelah memastikan tabel `alembic_version` berisi satu baris dan kedua constraint foto (`ck_tickets_photo_size_bytes`, `ck_tickets_photo_mime_type`) sudah ada. Revision lain atau kondisi tidak aman akan di-no-op/dibatalkan dengan transaksi. Tidak berjalan otomatis saat startup.
    - **Opsi A (Pre-deploy Command di Railway Dashboard):** Setel **Pre-deploy Command** pada Settings service menjadi:
      ```bash
-     flask --app wsgi:app db upgrade
+     flask --app wsgi:app adopt-legacy-revision && flask --app wsgi:app db upgrade
      ```
    - **Opsi B (Manual lewat Railway CLI):**
      ```bash
+     railway run flask --app wsgi:app adopt-legacy-revision
      railway run flask --app wsgi:app db upgrade
      ```
 5. **Provisioning Akun Awal Staf & Pelapor:**
@@ -93,3 +99,4 @@ Setel variabel berikut pada tab **Variables** di service web Railway:
   ```bash
   flask --app wsgi:app purge-chat-logs --batch-size 500
   ```
+- **Adopsi Revision Legacy 0003:** `alembic_version.version_num` berukuran `varchar(32)`, sedangkan ID legacy `0003_add_ticket_photo_constraints` panjangnya 33 karakter. Database yang masih mencatat ID tersebut tidak dapat di-upgrade normal. Jalankan `flask --app wsgi:app adopt-legacy-revision` sekali sebelum `flask db upgrade`. Operasi bersifat idempoten, memakai satu transaksi (rollback bila validasi gagal), dan tidak dijalankan otomatis saat startup. Revision lain di-no-op.

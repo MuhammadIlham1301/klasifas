@@ -9,6 +9,11 @@ from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models.user import User
+from app.services.legacy_revision import (
+    ADOPTED,
+    LegacyAdoptError,
+    adopt_legacy_0003,
+)
 from app.services.chat_log_service import (
     CHAT_LOG_RETENTION_DAYS,
     DEFAULT_PURGE_BATCH_SIZE,
@@ -164,8 +169,31 @@ def purge_chat_logs(batch_size: int, retention_days: int) -> None:
     )
 
 
+@click.command("adopt-legacy-revision")
+def adopt_legacy_revision() -> None:
+    """Normalkan revision legacy 0003_add_ticket_photo_constraints (sekali jalan).
+
+    Tidak dijalankan otomatis saat startup. Jalankan secara eksplisit sebelum
+    `flask db upgrade` pada database yang masih mencatat ID legacy 33 karakter.
+    """
+    try:
+        with db.engine.begin() as connection:
+            result = adopt_legacy_0003(connection)
+    except LegacyAdoptError as exc:
+        raise click.ClickException(str(exc))
+
+    if result == ADOPTED:
+        click.echo(
+            "adopt-legacy-revision: revision legacy dinormalkan ke "
+            "0003_ticket_photo_constraints."
+        )
+    else:
+        click.echo("adopt-legacy-revision: tidak ada revision legacy; no-op.")
+
+
 def register_cli(app) -> None:
     """Daftarkan perintah CLI KlasiFas pada instance aplikasi Flask."""
     app.cli.add_command(create_staff)
     app.cli.add_command(create_reporter)
     app.cli.add_command(purge_chat_logs)
+    app.cli.add_command(adopt_legacy_revision)

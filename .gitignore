@@ -15,6 +15,9 @@ data/private/
 *.sqlite
 *.db
 
+# Cadangan Lokal (jangan di-commit)
+backup-sebelum-chatbot/
+
 # Python & Virtual Environment
 __pycache__/
 *.py[cod]
