@@ -232,7 +232,16 @@ def reporter_chat_history():
         return redirect(url_for("auth.reporter_login"))
 
     raw_page = (request.args.get("page") or "1").strip()
-    page = int(raw_page) if raw_page.isdigit() and 1 <= int(raw_page) <= MAX_PAGE else 1
+    if (
+        raw_page.isascii()
+        and raw_page.isdigit()
+        and len(raw_page) <= len(str(MAX_PAGE))
+    ):
+        page = int(raw_page)
+        if page < 1 or page > MAX_PAGE:
+            page = 1
+    else:
+        page = 1
     pagination = get_reporter_chat_logs_paginated(
         reporter_id=g.reporter.id, page=page, per_page=15
     )

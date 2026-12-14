@@ -227,34 +227,41 @@ def parse_and_validate_audit_filter_params(
 
     # 3. Validasi Paginasi: page
     raw_page = raw_params.get("page")
-    if raw_page is None or str(raw_page).strip() == "":
+    clean_page = str(raw_page).strip() if raw_page is not None else ""
+    if not clean_page:
         validated["page"] = 1
+    elif (
+        not clean_page.isascii()
+        or not clean_page.isdigit()
+        or len(clean_page) > len(str(MAX_PAGE))
+    ):
+        errors["page"] = "Nomor halaman harus berupa bilangan bulat positif."
     else:
-        try:
-            page_val = int(str(raw_page).strip())
-        except (TypeError, ValueError):
-            errors["page"] = "Nomor halaman harus berupa bilangan bulat positif."
+        page_val = int(clean_page)
+        if page_val < 1:
+            errors["page"] = "Nomor halaman harus bernilai minimal 1."
+        elif page_val > MAX_PAGE:
+            errors["page"] = f"Nomor halaman harus bernilai maksimal {MAX_PAGE}."
         else:
-            if page_val < 1:
-                errors["page"] = "Nomor halaman harus bernilai minimal 1."
-            elif page_val > MAX_PAGE:
-                errors["page"] = f"Nomor halaman harus bernilai maksimal {MAX_PAGE}."
-            else:
-                validated["page"] = page_val
+            validated["page"] = page_val
 
     # 4. Validasi Paginasi: per_page
     raw_per_page = raw_params.get("per_page")
-    if raw_per_page is None or raw_per_page.strip() == "":
+    clean_per_page = str(raw_per_page).strip() if raw_per_page is not None else ""
+    if not clean_per_page:
         validated["per_page"] = 20
+    elif (
+        not clean_per_page.isascii()
+        or not clean_per_page.isdigit()
+        or len(clean_per_page) > len("50")
+    ):
+        errors["per_page"] = "Jumlah data per halaman harus berupa bilangan bulat antara 1 sampai 50."
     else:
-        try:
-            per_page_val = int(raw_per_page.strip())
-            if per_page_val < 1 or per_page_val > 50:
-                errors["per_page"] = "Jumlah data per halaman harus antara 1 sampai 50."
-            else:
-                validated["per_page"] = per_page_val
-        except ValueError:
-            errors["per_page"] = "Jumlah data per halaman harus berupa bilangan bulat antara 1 sampai 50."
+        per_page_val = int(clean_per_page)
+        if per_page_val < 1 or per_page_val > 50:
+            errors["per_page"] = "Jumlah data per halaman harus antara 1 sampai 50."
+        else:
+            validated["per_page"] = per_page_val
 
     if errors:
         return None, errors

@@ -55,6 +55,24 @@ def test_system_prompt_matches_fr14_and_category_reference():
         assert f"{code} {name}" in prompt
 
 
+def test_reporter_chat_history_invalid_unicode_page_returns_200(app):
+    client = app.test_client()
+    reporter = User(
+        username="pagination_reporter",
+        full_name="Pagination Reporter",
+        role="reporter",
+        is_active=True,
+    )
+    db.session.add(reporter)
+    db.session.commit()
+    with client.session_transaction() as sess:
+        sess["reporter_id"] = reporter.id
+
+    resp = client.get("/chatbot/riwayat?page=%C2%B2")
+
+    assert resp.status_code == 200
+
+
 @pytest.fixture()
 def app():
     from app import create_app

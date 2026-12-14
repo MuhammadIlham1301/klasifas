@@ -192,21 +192,37 @@ def parse_admin_chat_log_filters(
     else:
         validated["keyword"] = raw_kw or None
 
-    raw_page = (raw_params.get("page") or "").strip()
+    raw_page = str(raw_params.get("page") or "").strip()
     if not raw_page:
         validated["page"] = 1
-    elif not raw_page.isdigit() or int(raw_page) < 1 or int(raw_page) > MAX_PAGE:
+    elif (
+        not raw_page.isascii()
+        or not raw_page.isdigit()
+        or len(raw_page) > len(str(MAX_PAGE))
+    ):
         errors["page"] = f"Nomor halaman harus antara 1 sampai {MAX_PAGE}."
     else:
-        validated["page"] = int(raw_page)
+        page_val = int(raw_page)
+        if page_val < 1 or page_val > MAX_PAGE:
+            errors["page"] = f"Nomor halaman harus antara 1 sampai {MAX_PAGE}."
+        else:
+            validated["page"] = page_val
 
-    raw_per_page = (raw_params.get("per_page") or "").strip()
+    raw_per_page = str(raw_params.get("per_page") or "").strip()
     if not raw_per_page:
         validated["per_page"] = 20
-    elif not raw_per_page.isdigit() or not (1 <= int(raw_per_page) <= 50):
+    elif (
+        not raw_per_page.isascii()
+        or not raw_per_page.isdigit()
+        or len(raw_per_page) > len("50")
+    ):
         errors["per_page"] = "Jumlah data per halaman harus antara 1 sampai 50."
     else:
-        validated["per_page"] = int(raw_per_page)
+        per_page_val = int(raw_per_page)
+        if per_page_val < 1 or per_page_val > 50:
+            errors["per_page"] = "Jumlah data per halaman harus antara 1 sampai 50."
+        else:
+            validated["per_page"] = per_page_val
 
     if errors:
         return None, errors
