@@ -42,7 +42,7 @@ FAKTA SISTEM:
 - Cek status di menu "Lacak Tiket" (/lacak) dengan kode tiket dan token akses.
 - Alur status: Baru -> Terverifikasi -> Diproses -> Selesai.
 - Admin Sarpras memverifikasi kategori lalu menugaskan teknisi.
-- Akun pelapor dibuat oleh pengelola; tidak ada pendaftaran publik.
+- Pelapor baru dapat mendaftar mandiri di /auth/pelapor/daftar menggunakan NIM 10 digit.
 - Kategori:
   K1 Ruang kelas dan perabot (kursi, meja, papan tulis, proyektor kelas)
   K2 Laboratorium dan perangkat (komputer dan perangkat praktikum, software lab)

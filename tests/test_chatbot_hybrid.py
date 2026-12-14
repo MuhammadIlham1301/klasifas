@@ -34,6 +34,26 @@ from app.services.faq_service import (
 PASSWORD_HASH = generate_password_hash("Valid-Test-Pass-123!", method="scrypt")
 SECRET_TICKET_TOKEN = "Ab3dEf6hIj9lMn2pQr5tUv"
 
+def test_system_prompt_matches_fr14_and_category_reference():
+    prompt = chatbot_service.SYSTEM_INSTRUCTION
+    lowered = prompt.lower()
+
+    assert "tidak ada pendaftaran publik" not in lowered
+    assert "dibuat oleh pengelola" not in lowered
+    assert "/auth/pelapor/daftar" in prompt
+    assert "NIM 10 digit" in prompt
+
+    for code, name in (
+        ("K1", "Ruang kelas dan perabot"),
+        ("K2", "Laboratorium dan perangkat"),
+        ("K3", "Jaringan dan internet"),
+        ("K4", "Kebersihan dan sanitasi"),
+        ("K5", "Listrik, AC, dan penerangan"),
+        ("K6", "Keamanan, parkir, dan akses"),
+        ("K7", "Lainnya"),
+    ):
+        assert f"{code} {name}" in prompt
+
 
 @pytest.fixture()
 def app():
