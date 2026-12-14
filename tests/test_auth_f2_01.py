@@ -94,14 +94,21 @@ def test_login_page_links_to_reporter_login(client):
 
 
 # --- Login berhasil untuk tiga role staf ---
-@pytest.mark.parametrize("role", ["admin_sarpras", "teknisi", "pimpinan"])
-def test_login_success_for_staff_roles(client, role):
+@pytest.mark.parametrize(
+    "role,expected_location",
+    [
+        ("admin_sarpras", "/dashboard/"),
+        ("teknisi", "/teknisi/tiket"),
+        ("pimpinan", "/dashboard/"),
+    ],
+)
+def test_login_success_for_staff_roles(client, role, expected_location):
     user = _create_user(f"{role}_user", role)
 
     response = _login(client, f"{role}_user")
 
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/auth/login")
+    assert response.headers["Location"].endswith(expected_location)
 
     with client.session_transaction() as session_data:
         assert session_data["user_id"] == user.id
@@ -253,15 +260,12 @@ def test_login_clears_previous_session(client):
         assert set(session_data.keys()) == {"user_id", "role", "_permanent"}
 
 
-# --- Halaman status tampil setelah login ---
-def test_status_page_after_login(client):
+# --- Halaman status tetap tampil saat sesi staf aktif membuka GET login ---
+def test_status_page_on_get_login_with_active_session(client):
     user = _create_user("status_user", "admin_sarpras")
+    assert _login(client, "status_user").status_code == 302
 
-    response = client.post(
-        "/auth/login",
-        data={"username": "status_user", "password": PASSWORD},
-        follow_redirects=True,
-    )
+    response = client.get("/auth/login")
 
     body = response.get_data(as_text=True)
     assert response.status_code == 200

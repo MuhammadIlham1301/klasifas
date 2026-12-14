@@ -43,6 +43,11 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 logger = logging.getLogger(__name__)
 
 GENERIC_LOGIN_ERROR = "Username atau password salah."
+POST_LOGIN_ENDPOINTS = {
+    "admin_sarpras": "dashboard.dashboard_view",
+    "pimpinan": "dashboard.dashboard_view",
+    "teknisi": "technician.ticket_queue",
+}
 LOGIN_ACCOUNT_RATE_LIMIT = 5
 LOGIN_IP_RATE_LIMIT = 50
 LOGIN_RATE_WINDOW_SECONDS = 300
@@ -219,7 +224,7 @@ def login():
         session.permanent = True
         session["user_id"] = user.id
         session["role"] = user.role
-        return redirect(url_for("auth.login"))
+        return redirect(url_for(POST_LOGIN_ENDPOINTS[user.role]))
 
     return render_template("auth/login.html", current_user=g.current_user)
 
