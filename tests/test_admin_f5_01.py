@@ -37,7 +37,6 @@ from app.services.complaint_service import (
     InvalidTicketStatusError,
     assign_technician_to_ticket,
     get_ticket_by_id,
-    get_verification_queue,
     verify_ticket_category,
 )
 from app.utils.ticket_identity import generate_ticket_code

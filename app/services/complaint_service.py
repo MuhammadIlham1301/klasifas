@@ -260,34 +260,6 @@ def search_and_filter_tickets(validated_params: dict[str, Any]) -> Pagination:
     )
 
 
-def get_verification_queue(status_filter: str | None = "Baru") -> Sequence[Ticket]:
-    """
-    Ambil daftar tiket untuk antrean kerja sarpras dengan eager loading relasi.
-
-    Args:
-        status_filter: Filter status resmi ('Baru', 'Terverifikasi', dsb.)
-                       atau 'all'/'semua' untuk mengambil seluruh tiket.
-                       Default adalah 'Baru' (antrean verifikasi utama).
-    """
-    stmt = (
-        select(Ticket)
-        .options(
-            joinedload(Ticket.reporter_category),
-            joinedload(Ticket.predicted_category),
-            joinedload(Ticket.official_category),
-            joinedload(Ticket.assigned_technician),
-        )
-        .order_by(Ticket.created_at.desc())
-    )
-
-    clean_filter = (status_filter or "").strip()
-    if clean_filter and clean_filter.lower() not in ("all", "semua"):
-        if clean_filter in TICKET_STATUSES:
-            stmt = stmt.where(Ticket.status == clean_filter)
-
-    return db.session.scalars(stmt).all()
-
-
 def get_ticket_by_id(ticket_id: int) -> Ticket | None:
     """Ambil tiket tunggal beserta relasi kategori, teknisi, dan pelapor."""
     stmt = (

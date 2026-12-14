@@ -32,7 +32,6 @@ from app.services.complaint_service import (
     get_ticket_audit_logs,
     get_ticket_by_id,
     get_ticket_status_counts,
-    get_verification_queue,
     parse_and_validate_filter_params,
     search_and_filter_tickets,
     serve_ticket_photo,
