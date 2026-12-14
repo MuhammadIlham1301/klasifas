@@ -7,7 +7,11 @@ from werkzeug.security import generate_password_hash
 
 from app.extensions import db
 from app.models.user import User
-from app.utils.security_headers import CONTENT_SECURITY_POLICY
+from app.utils.security_headers import (
+    CONTENT_SECURITY_POLICY,
+    HSTS_HEADER,
+    PERMISSIONS_POLICY,
+)
 
 PASSWORD = "Valid-Staff-Pass-123!"
 PASSWORD_HASH = generate_password_hash(PASSWORD, method="scrypt")
@@ -89,6 +93,7 @@ def _assert_security_headers(response):
     assert response.headers["X-Frame-Options"] == "SAMEORIGIN"
     assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
     assert response.headers["Content-Security-Policy"] == CONTENT_SECURITY_POLICY
+    assert response.headers["Permissions-Policy"] == PERMISSIONS_POLICY
     assert "Strict-Transport-Security" not in response.headers
 
 
@@ -211,6 +216,13 @@ def test_security_headers_on_redirect(client):
 
     assert response.status_code == 302
     _assert_security_headers(response)
+
+
+def test_hsts_only_on_secure_requests(client):
+    response = client.get("/auth/login", base_url="https://localhost")
+
+    assert response.status_code == 200
+    assert response.headers["Strict-Transport-Security"] == HSTS_HEADER
 
 
 def test_security_headers_on_not_found(client):
