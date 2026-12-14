@@ -12,7 +12,7 @@ psycopg2-binary>=2.9.9,<3.0.0
 Flask-WTF>=1.2.1,<2.0.0
 
 # --- Image Validation ---
-Pillow>=10.0.0,<12.0.0
+Pillow>=13.0.0,<14.0.0
 
 # --- NLP & Machine Learning Ecosystem ---
 PySastrawi>=1.2.0,<2.0.0
