@@ -13,7 +13,7 @@
 </div>
 
 <!-- KPI Agregat Status (data nyata dari basis data) -->
-<div class="row row-cols-2 row-cols-md-4 g-2 g-md-3 mb-4">
+<div class="row row-cols-2 row-cols-xl-4 g-2 g-md-3 mb-4">
     {% set kpi_items = [
         ('Total Tugas', counts.total if counts else 0, 'Seluruh tiket yang ditugaskan', 'kpi-total', 'bi-inbox'),
         ('Terverifikasi', counts.Terverifikasi if counts else 0, 'Menunggu penanganan', 'kpi-verified', 'bi-clipboard-check'),
@@ -72,7 +72,7 @@
             </div>
 
             <!-- Tombol Aksi -->
-            <div class="col-12 col-md-3 d-flex gap-2">
+            <div class="col-12 col-lg-3 d-flex flex-wrap gap-2">
                 <button type="submit" class="btn btn-sm btn-primary flex-grow-1">
                     <i class="bi bi-search me-1"></i> Terapkan
                 </button>
@@ -84,9 +84,59 @@
     </div>
 </div>
 
-<!-- Tabel Antrean Tugas Teknisi -->
+<!-- Antrean Tugas Teknisi -->
 {% if tickets %}
-<div class="card border-0 shadow-sm mb-4">
+<div class="row row-cols-1 row-cols-lg-2 g-3 mb-4 kf-queue-cards">
+    {% for t in tickets %}
+    <div class="col">
+        <article class="card border-0 shadow-sm h-100 kf-queue-card">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                    <div>
+                        <code class="fs-6">{{ t.ticket_code }}</code>
+                        <div class="small text-secondary">
+                            {{ (t.created_at | wib).strftime('%d/%m/%Y %H:%M') if t.created_at else '-' }} WIB
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0">{{ status_badge(t.status) }}</div>
+                </div>
+
+                <p class="mb-3 kf-text-clamp-2" title="{{ t.description }}">{{ t.description }}</p>
+
+                <dl class="row g-2 small mb-3">
+                    <div class="col-12">
+                        <dt class="text-secondary fw-semibold">Lokasi Fasilitas</dt>
+                        <dd class="mb-0">
+                            <strong>{{ t.room_name }}</strong><br>
+                            <span class="text-secondary">{{ t.building_name }}, Lt. {{ t.floor_number }}</span>
+                        </dd>
+                    </div>
+                    <div class="col-12">
+                        <dt class="text-secondary fw-semibold">Kategori Resmi</dt>
+                        <dd class="mb-0 text-break">
+                            {% if t.official_category %}
+                            <span class="fw-semibold text-dark">{{ t.official_category.code }} - {{ t.official_category.name }}</span>
+                            {% else %}
+                            <em class="text-muted">Belum ditetapkan</em>
+                            {% endif %}
+                        </dd>
+                    </div>
+                </dl>
+
+                <div class="d-grid mt-auto">
+                    <a href="{{ url_for('technician.ticket_detail', ticket_id=t.id) }}"
+                       class="btn btn-sm btn-outline-primary kf-queue-card__action"
+                       aria-label="Buka rincian tiket {{ t.ticket_code }}">
+                        Rincian
+                    </a>
+                </div>
+            </div>
+        </article>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card border-0 shadow-sm mb-4 kf-queue-table-view">
     <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 small kf-table-dense">
                 <thead class="table-light">
@@ -141,7 +191,8 @@
                         <!-- Aksi -->
                         <td class="text-end">
                             <a href="{{ url_for('technician.ticket_detail', ticket_id=t.id) }}"
-                               class="btn btn-sm btn-outline-primary">
+                               class="btn btn-sm btn-outline-primary"
+                               aria-label="Buka rincian tiket {{ t.ticket_code }}">
                                 Rincian
                             </a>
                         </td>
@@ -184,25 +235,29 @@
     <ul class="pagination pagination-sm justify-content-center mb-0">
         <li class="page-item {{ 'disabled' if not pagination.has_prev else '' }}">
             {% if pagination.has_prev %}
-            <a class="page-link" href="{{ url_for('technician.ticket_queue', page=pagination.prev_num, status=active_filters.status if active_filters and active_filters.status not in ['all', 'semua'] else '', per_page=active_filters.per_page if active_filters else 20) }}">Sebelumnya</a>
+            <a class="page-link" href="{{ url_for('technician.ticket_queue', page=pagination.prev_num, status=active_filters.status if active_filters and active_filters.status not in ['all', 'semua'] else '', per_page=active_filters.per_page if active_filters else 20) }}"
+               aria-label="Sebelumnya, halaman {{ pagination.prev_num }}">Sebelumnya</a>
             {% else %}
-            <span class="page-link">Sebelumnya</span>
+            <span class="page-link" aria-disabled="true">Sebelumnya</span>
             {% endif %}
         </li>
         {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
             {% if p %}
                 <li class="page-item {{ 'active' if p == pagination.page else '' }}">
-                    <a class="page-link" href="{{ url_for('technician.ticket_queue', page=p, status=active_filters.status if active_filters and active_filters.status not in ['all', 'semua'] else '', per_page=active_filters.per_page if active_filters else 20) }}">{{ p }}</a>
+                    <a class="page-link" href="{{ url_for('technician.ticket_queue', page=p, status=active_filters.status if active_filters and active_filters.status not in ['all', 'semua'] else '', per_page=active_filters.per_page if active_filters else 20) }}"
+                       aria-label="Halaman {{ p }}"
+                       {% if p == pagination.page %}aria-current="page"{% endif %}>{{ p }}</a>
                 </li>
             {% else %}
-                <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                <li class="page-item disabled"><span class="page-link" aria-hidden="true">&hellip;</span></li>
             {% endif %}
         {% endfor %}
         <li class="page-item {{ 'disabled' if not pagination.has_next else '' }}">
             {% if pagination.has_next %}
-            <a class="page-link" href="{{ url_for('technician.ticket_queue', page=pagination.next_num, status=active_filters.status if active_filters and active_filters.status not in ['all', 'semua'] else '', per_page=active_filters.per_page if active_filters else 20) }}">Selanjutnya</a>
+            <a class="page-link" href="{{ url_for('technician.ticket_queue', page=pagination.next_num, status=active_filters.status if active_filters and active_filters.status not in ['all', 'semua'] else '', per_page=active_filters.per_page if active_filters else 20) }}"
+               aria-label="Selanjutnya, halaman {{ pagination.next_num }}">Selanjutnya</a>
             {% else %}
-            <span class="page-link">Selanjutnya</span>
+            <span class="page-link" aria-disabled="true">Selanjutnya</span>
             {% endif %}
         </li>
     </ul>

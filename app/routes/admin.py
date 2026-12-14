@@ -137,6 +137,7 @@ def verify_ticket_form(ticket_id: int):
         categories=categories,
         technicians=technicians,
         technicians_map=technicians_map,
+        categories_map=get_all_categories_map() if audit_logs else {},
         audit_logs=audit_logs,
     )
 

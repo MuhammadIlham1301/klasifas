@@ -82,6 +82,71 @@ def test_mobile_touch_targets_are_48px(css):
     assert "--kf-input-height: 2.75rem;" in css
 
 
+def test_tablet_touch_targets_are_48px(css):
+    match = re.search(
+        r"@media \(min-width: 768px\) and \(max-width: 991\.98px\) \{([\s\S]*?)\n\}",
+        css,
+    )
+    assert match is not None, "media query touch target tablet tidak ditemukan"
+    block = match.group(1)
+
+    assert "--kf-input-height: 3rem;" in block
+    assert re.search(r"\.btn,\s*\.kf-sidebar-link\s*\{\s*min-height: 48px;", block)
+    assert re.search(
+        r"\.kf-sidebar-toggle-btn\s*\{\s*width: 48px;\s*height: 48px;",
+        block,
+    )
+
+
+def _media_block_containing(css, query, selector):
+    pattern = r"@media \(" + re.escape(query) + r"\) \{([\s\S]*?)\n\}"
+    for match in re.finditer(pattern, css):
+        if selector in match.group(1):
+            return match.group(1)
+    raise AssertionError(f"media query {query} untuk {selector} tidak ditemukan")
+
+
+def test_report_and_track_touch_targets_are_48px(css):
+    selectors = (
+        ".kf-report-page .form-control",
+        ".kf-report-page .form-select",
+        ".kf-track-page .form-control",
+        ".kf-track-page .form-select",
+        ".kf-track-token-toggle",
+        ".kf-track-search__submit",
+    )
+    for query in (
+        "max-width: 767.98px",
+        "min-width: 768px) and (max-width: 991.98px",
+    ):
+        block = _media_block_containing(css, query, ".kf-report-page .form-control")
+
+        for selector in selectors:
+            assert selector in block
+        assert "min-height: 48px;" in block
+        assert re.search(
+            r"\.kf-track-token-toggle\s*\{\s*height: 48px;\s*width: 48px;",
+            block,
+        )
+
+
+def test_report_and_track_desktop_targets_remain_44px(css):
+    report = re.search(
+        r"\.kf-report-page \.form-control,\s*\.kf-report-page \.form-select \{([^}]*)\}",
+        css,
+    )
+    track = re.search(r"\.kf-track-page \.form-control \{([^}]*)\}", css)
+    submit = re.search(r"\.kf-track-search__submit \{([^}]*)\}", css)
+    toggle = re.search(r"\.kf-track-token-toggle \{([^}]*)\}", css)
+
+    assert report is not None and "min-height: 2.75rem;" in report.group(1)
+    assert track is not None and "min-height: 2.75rem;" in track.group(1)
+    assert submit is not None and "min-height: 2.75rem;" in submit.group(1)
+    assert toggle is not None
+    assert "height: 2.75rem;" in toggle.group(1)
+    assert "width: 2.75rem;" in toggle.group(1)
+
+
 def test_eyebrow_uses_primary_and_meets_aa(css):
     eyebrow = _rule_body(css, ".kf-page-heading__eyebrow")
 
@@ -182,6 +247,24 @@ def test_audit_log_uses_human_labels_and_accessible_pagination():
     assert 'href="#"' not in html
     assert 'aria-current="page"' in html
     assert "'sistem': 'Sistem'" in macros
+
+
+def test_pagination_and_queue_card_actions_meet_touch_target(css):
+    page_link = _rule_body(css, ".pagination .page-link")
+    card_action = _rule_body(css, ".kf-queue-card__action")
+
+    assert "min-height: 48px;" in page_link
+    assert "min-width: 48px;" in page_link
+    assert "min-height: 48px;" in card_action
+
+
+def test_technician_queue_links_have_specific_accessible_names():
+    html = (TEMPLATES_DIR / "technician" / "queue.html").read_text(encoding="utf-8")
+
+    assert html.count('aria-label="Buka rincian tiket {{ t.ticket_code }}"') == 2
+    assert 'aria-label="Sebelumnya, halaman {{ pagination.prev_num }}"' in html
+    assert 'aria-label="Selanjutnya, halaman {{ pagination.next_num }}"' in html
+    assert 'aria-current="page"' in html
 
 
 def test_report_form_references_only_present_error_ids(client):

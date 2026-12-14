@@ -303,92 +303,122 @@
             </div>
             <div class="card-body p-0">
                 {% if audit_logs %}
-                <div class="table-responsive">
-                    <table class="table table-sm table-striped align-middle mb-0 small kf-table-dense">
-                        <thead class="table-light">
-                            <tr>
-                                <th scope="col">Waktu</th>
-                                <th scope="col">Aktor</th>
-                                <th scope="col">Aksi</th>
-                                <th scope="col">Perubahan</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for log in audit_logs %}
-                            <tr>
-                                <td class="text-nowrap text-secondary">
-                                    {{ (log.created_at | wib).strftime('%d/%m/%y %H:%M') if log.created_at else '-' }} WIB
-                                </td>
-                                <td>
-                                    <div>
-                                        {% if log.actor %}
-                                        <span class="fw-semibold">{{ log.actor.full_name }}</span>
-                                        {% else %}
-                                        <span class="fst-italic text-muted">Sistem</span>
-                                        {% endif %}
-                                    </div>
-                                    <div class="mt-1">{{ role_badge(log.actor_role or 'sistem') }}</div>
-                                </td>
-                                <td>
+                <div class="p-3">
+                    <div class="kf-audit-timeline">
+                        {% for log in audit_logs %}
+                        {% set action_class = 'category' if log.action == 'category_changed'
+                            else 'status' if log.action == 'status_changed'
+                            else 'assignment' if log.action == 'technician_assigned'
+                            else 'neutral' %}
+                        <article class="kf-audit-timeline__item kf-audit-timeline__item--{{ action_class }}">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
                                     {% if log.action == 'category_changed' %}
-                                    <span class="badge bg-info text-dark">Perubahan Kategori</span>
+                                    <span class="badge kf-audit-timeline__badge--category">Perubahan Kategori</span>
                                     {% elif log.action == 'status_changed' %}
                                     <span class="badge bg-primary">Perubahan Status</span>
                                     {% elif log.action == 'technician_assigned' %}
-                                    <span class="badge bg-secondary">Penugasan Teknisi</span>
+                                    <span class="badge kf-audit-timeline__badge--assignment">Penugasan Teknisi</span>
                                     {% else %}
-                                    <span class="badge bg-dark">{{ log.action }}</span>
+                                    <span class="badge kf-badge-neutral">{{ log.action }}</span>
                                     {% endif %}
-                                    <div class="small text-muted mt-1 font-monospace">{{ log.field_name }}</div>
-                                </td>
-                                <td>
-                                    {% if log.action == 'status_changed' %}
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <span class="badge bg-light text-secondary border text-decoration-line-through">
-                                            {{ log.old_value or '-' }}
-                                        </span>
-                                        <span class="text-secondary">&rarr;</span>
-                                        {{ status_badge(log.new_value) }}
-                                    </div>
-                                    {% elif log.action == 'technician_assigned' %}
-                                    <div>
-                                        <del class="text-danger">
-                                            {% set old_tech_id = log.old_value|int if (log.old_value and log.old_value.isdigit()) else None %}
-                                            {% if old_tech_id and old_tech_id in technicians_map %}
-                                                {{ technicians_map[old_tech_id].full_name }} ({{ technicians_map[old_tech_id].username }}) #{{ log.old_value }}
-                                            {% elif log.old_value %}
-                                                ID: {{ log.old_value }}
-                                            {% else %}
-                                                Belum ditugaskan
-                                            {% endif %}
-                                        </del>
-                                        &rarr;
-                                        <strong class="text-success">
-                                            {% set new_tech_id = log.new_value|int if (log.new_value and log.new_value.isdigit()) else None %}
-                                            {% if new_tech_id and new_tech_id in technicians_map %}
-                                                {{ technicians_map[new_tech_id].full_name }} ({{ technicians_map[new_tech_id].username }}) #{{ log.new_value }}
-                                            {% elif log.new_value %}
-                                                ID: {{ log.new_value }}
-                                            {% else %}
-                                                -
-                                            {% endif %}
-                                        </strong>
-                                    </div>
-                                    {% else %}
-                                    <div>
-                                        <del class="text-danger">{{ log.old_value or '-' }}</del>
-                                        &rarr;
-                                        <strong class="text-success">{{ log.new_value or '-' }}</strong>
-                                    </div>
-                                    {% endif %}
-                                    {% if log.note %}
-                                    <div class="fst-italic text-muted small mt-1">&ldquo;{{ log.note }}&rdquo;</div>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                                    <span class="small text-muted font-monospace">{{ log.field_name or '-' }}</span>
+                                </div>
+                                <span class="small text-secondary text-nowrap">
+                                    {{ (log.created_at | wib).strftime('%d/%m/%y %H:%M') if log.created_at else '-' }} WIB
+                                </span>
+                            </div>
+
+                            <div class="small mb-1">
+                                <span class="text-secondary">Aktor:</span>
+                                {% if log.actor %}
+                                <span class="fw-semibold">{{ log.actor.full_name }}</span>
+                                {% else %}
+                                <span class="fst-italic text-muted">Sistem</span>
+                                {% endif %}
+                                <span class="ms-1">{{ role_badge(log.actor_role or 'sistem') }}</span>
+                            </div>
+
+                            <div class="small text-break">
+                                {% if log.action == 'category_changed' %}
+                                {% set old_cat_id = log.old_value|int if (log.old_value and log.old_value.isdigit()) else None %}
+                                {% set new_cat_id = log.new_value|int if (log.new_value and log.new_value.isdigit()) else None %}
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="visually-hidden">Nilai lama:</span>
+                                    <del class="text-danger">
+                                        {% if old_cat_id and old_cat_id in categories_map %}
+                                        {{ categories_map[old_cat_id].code }} - {{ categories_map[old_cat_id].name }}
+                                        {% elif log.old_value %}
+                                        ID: {{ log.old_value }}
+                                        {% else %}
+                                        Belum ditetapkan
+                                        {% endif %}
+                                    </del>
+                                    <span class="text-secondary" aria-hidden="true">&rarr;</span>
+                                    <span class="visually-hidden">Nilai baru:</span>
+                                    <ins class="fw-semibold text-success text-decoration-none">
+                                        {% if new_cat_id and new_cat_id in categories_map %}
+                                        {{ categories_map[new_cat_id].code }} - {{ categories_map[new_cat_id].name }}
+                                        {% elif log.new_value %}
+                                        ID: {{ log.new_value }}
+                                        {% else %}
+                                        Belum ditetapkan
+                                        {% endif %}
+                                    </ins>
+                                </div>
+                                {% elif log.action == 'status_changed' %}
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="visually-hidden">Nilai lama:</span>
+                                    <del class="badge bg-light text-secondary border">
+                                        {{ log.old_value or '-' }}
+                                    </del>
+                                    <span class="text-secondary" aria-hidden="true">&rarr;</span>
+                                    <span class="visually-hidden">Nilai baru:</span>
+                                    <ins class="text-decoration-none">{{ status_badge(log.new_value) }}</ins>
+                                </div>
+                                {% elif log.action == 'technician_assigned' %}
+                                <div>
+                                    <span class="visually-hidden">Nilai lama:</span>
+                                    <del class="text-danger">
+                                        {% set old_tech_id = log.old_value|int if (log.old_value and log.old_value.isdigit()) else None %}
+                                        {% if old_tech_id and old_tech_id in technicians_map %}
+                                            {{ technicians_map[old_tech_id].full_name }} ({{ technicians_map[old_tech_id].username }}) #{{ log.old_value }}
+                                        {% elif log.old_value %}
+                                            ID: {{ log.old_value }}
+                                        {% else %}
+                                            Belum ditugaskan
+                                        {% endif %}
+                                    </del>
+                                    <span class="text-secondary" aria-hidden="true">&rarr;</span>
+                                    <span class="visually-hidden">Nilai baru:</span>
+                                    <strong class="text-success">
+                                        {% set new_tech_id = log.new_value|int if (log.new_value and log.new_value.isdigit()) else None %}
+                                        {% if new_tech_id and new_tech_id in technicians_map %}
+                                            {{ technicians_map[new_tech_id].full_name }} ({{ technicians_map[new_tech_id].username }}) #{{ log.new_value }}
+                                        {% elif log.new_value %}
+                                            ID: {{ log.new_value }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </strong>
+                                </div>
+                                {% else %}
+                                <div>
+                                    <span class="visually-hidden">Nilai lama:</span>
+                                    <del class="text-danger">{{ log.old_value or '-' }}</del>
+                                    <span class="text-secondary" aria-hidden="true">&rarr;</span>
+                                    <span class="visually-hidden">Nilai baru:</span>
+                                    <strong class="text-success">{{ log.new_value or '-' }}</strong>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            {% if log.note %}
+                            <div class="small fst-italic text-muted text-break mt-1">&ldquo;{{ log.note }}&rdquo;</div>
+                            {% endif %}
+                        </article>
+                        {% endfor %}
+                    </div>
                 </div>
                 {% else %}
                 <div class="p-4 text-center text-muted small">

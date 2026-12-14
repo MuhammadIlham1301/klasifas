@@ -31,6 +31,7 @@ from app.models.audit_log import AuditLog
 from app.models.category import Category
 from app.models.ticket import Ticket
 from app.models.user import User
+from app.services.audit_service import log_category_change
 from app.services.complaint_service import (
     CategoryValidationError,
     get_ticket_by_id,
@@ -483,6 +484,36 @@ def test_category_correction_does_not_alter_status(client, fixed_status):
     assert logs[0].old_value == str(k1.id)
     assert logs[0].new_value == str(k2.id)
     assert logs[0].actor_user_id == admin.id
+
+
+def test_verify_timeline_shows_category_names_not_raw_ids(client):
+    admin = _login_as(client, "admin_sarpras")
+    k1 = db.session.scalar(select(Category).where(Category.code == "K1"))
+    k2 = db.session.scalar(select(Category).where(Category.code == "K2"))
+    ticket = _create_dummy_ticket(
+        status="Terverifikasi",
+        official_category_id=k1.id,
+    )
+    db.session.flush()
+    log_category_change(
+        ticket_id=ticket.id,
+        actor_user_id=admin.id,
+        actor_role=admin.role,
+        old_category_id=k1.id,
+        new_category_id=k2.id,
+    )
+    db.session.commit()
+
+    resp = client.get(f"/admin/tiket/{ticket.id}/verifikasi")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    timeline = html.split("kf-audit-timeline", 1)[1].split("</article>", 1)[0]
+
+    assert "kf-audit-timeline__item--category" in timeline
+    assert f"{k1.code} - {k1.name}" in timeline
+    assert f"{k2.code} - {k2.name}" in timeline
+    assert f"ID: {k1.id}" not in timeline
+    assert f"ID: {k2.id}" not in timeline
 
 
 # ==============================================================================
