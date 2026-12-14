@@ -128,6 +128,8 @@ Klasifas/
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
+├── requirements-dev.txt
+├── requirements-prod.txt
 ├── AGENTS.md
 └── README.md
 ```
@@ -160,7 +162,7 @@ python -m venv venv
 
 ```powershell
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 ### 6.3 Konfigurasi Environment

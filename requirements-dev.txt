@@ -1,0 +1,3 @@
+# Dependensi development dan pengujian KlasiFas.
+-r requirements.txt
+pytest>=9.0.3,<10.0.0

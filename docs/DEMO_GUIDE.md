@@ -16,7 +16,7 @@ Dokumen ini menjadi panduan validasi TSK-F8-04 untuk memperagakan alur KlasiFas 
 
    ```powershell
    Set-Location "D:\Project Capstone\Klasifas"
-   python -m pip install -r requirements.txt
+   python -m pip install -r requirements-dev.txt
    ```
 
 5. Terapkan migration ke database development:
