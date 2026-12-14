@@ -461,6 +461,11 @@ def verify_ticket_category(
     Returns:
         tuple[Ticket, bool, bool]: (ticket, category_changed, status_changed)
     """
+    if getattr(actor_user, "role", None) != "admin_sarpras":
+        raise InvalidTicketStatusError(
+            "Hanya Admin Sarpras yang dapat memverifikasi atau mengoreksi kategori tiket."
+        )
+
     # 1. Validasi & sanitasi catatan audit di awal sebelum mutasi data apa pun
     clean_note = sanitize_audit_note(note)
 
@@ -533,6 +538,11 @@ def assign_technician_to_ticket(
     Returns:
         tuple[Ticket, bool]: (ticket, assignment_changed)
     """
+    if getattr(actor_user, "role", None) != "admin_sarpras":
+        raise InvalidTicketStatusError(
+            "Hanya Admin Sarpras yang dapat menugaskan teknisi."
+        )
+
     clean_note = sanitize_audit_note(note)
 
     if ticket.status == "Baru":

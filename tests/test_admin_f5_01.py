@@ -34,6 +34,8 @@ from app.models.user import User
 from app.services.audit_service import log_category_change
 from app.services.complaint_service import (
     CategoryValidationError,
+    InvalidTicketStatusError,
+    assign_technician_to_ticket,
     get_ticket_by_id,
     get_verification_queue,
     verify_ticket_category,
@@ -174,6 +176,55 @@ def _create_dummy_ticket(
     db.session.add(ticket)
     db.session.flush()
     return ticket
+
+
+@pytest.mark.parametrize("role", ["teknisi", "pimpinan"])
+def test_verify_ticket_category_rejects_non_admin_actor(role, app):
+    actor = _create_user(f"verify_denied_{role}", role)
+    k1 = db.session.scalar(select(Category).where(Category.code == "K1"))
+    ticket = _create_dummy_ticket(status="Baru")
+    db.session.commit()
+
+    with pytest.raises(InvalidTicketStatusError):
+        verify_ticket_category(
+            ticket=ticket,
+            new_category_id=k1.id,
+            actor_user=actor,
+            note="Tidak boleh lolos",
+        )
+
+    db.session.refresh(ticket)
+    assert ticket.status == "Baru"
+    assert ticket.official_category_id is None
+    assert db.session.scalars(
+        select(AuditLog).where(AuditLog.ticket_id == ticket.id)
+    ).all() == []
+
+
+@pytest.mark.parametrize("role", ["teknisi", "pimpinan"])
+def test_assign_technician_rejects_non_admin_actor(role, app):
+    actor = _create_user(f"assign_denied_{role}", role)
+    target = _create_user("assign_target", "teknisi")
+    k1 = db.session.scalar(select(Category).where(Category.code == "K1"))
+    ticket = _create_dummy_ticket(
+        status="Terverifikasi",
+        official_category_id=k1.id,
+    )
+    db.session.commit()
+
+    with pytest.raises(InvalidTicketStatusError):
+        assign_technician_to_ticket(
+            ticket=ticket,
+            technician_id=target.id,
+            actor_user=actor,
+            note="Tidak boleh lolos",
+        )
+
+    db.session.refresh(ticket)
+    assert ticket.assigned_technician_id is None
+    assert db.session.scalars(
+        select(AuditLog).where(AuditLog.ticket_id == ticket.id)
+    ).all() == []
 
 
 # ==============================================================================
