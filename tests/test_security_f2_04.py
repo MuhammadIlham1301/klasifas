@@ -239,6 +239,54 @@ def test_security_headers_on_csrf_error(client):
     _assert_security_headers(response)
 
 
+def test_staff_responses_are_not_cached(client):
+    admin = _create_user("cache_admin")
+    with client.session_transaction() as session_data:
+        session_data["user_id"] = admin.id
+        session_data["role"] = admin.role
+
+    for path in (
+        "/admin/tiket",
+        "/admin/audit-log",
+        "/admin/chatbot/faq",
+        "/admin/chatbot/chat-log",
+        "/dashboard",
+        "/dashboard/api/chart-data",
+    ):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers.get("Cache-Control") == "no-store", path
+
+    technician = _create_user("cache_technician", role="teknisi")
+    with client.session_transaction() as session_data:
+        session_data["user_id"] = technician.id
+        session_data["role"] = technician.role
+
+    response = client.get("/teknisi/tiket")
+    assert response.status_code == 200
+    assert response.headers.get("Cache-Control") == "no-store"
+
+    reporter = _create_user("cache_reporter", role="reporter")
+    with client.session_transaction() as session_data:
+        session_data.clear()
+        session_data["reporter_id"] = reporter.id
+
+    response = client.get("/chatbot/riwayat")
+    assert response.status_code == 200
+    assert response.headers.get("Cache-Control") == "no-store"
+
+
+def test_public_pages_and_static_assets_are_not_forced_no_store(client):
+    for path in ("/lapor", "/lacak"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers.get("Cache-Control") != "no-store", path
+
+    response = client.get("/static/css/klasifas.css")
+    assert response.status_code == 200
+    assert response.headers.get("Cache-Control") != "no-store"
+
+
 def test_csp_is_strict_and_compatible_with_planned_assets(client):
     response = client.get("/auth/login")
 

@@ -2,7 +2,7 @@
 Application Factory KlasiFas.
 Menginisialisasi instance Flask dengan validasi konfigurasi yang aman dan ketat.
 """
-from flask import Flask, redirect, url_for
+from flask import Flask, redirect, request, url_for
 from app.config import get_config_class
 from app.extensions import db, migrate, csrf
 from app.routes.admin import admin_bp
@@ -16,6 +16,9 @@ from app.cli import register_cli
 from app.utils.error_handlers import register_error_handlers
 from app.utils.filters import register_filters
 from app.utils.security_headers import apply_security_headers
+
+STAFF_BLUEPRINTS = frozenset({"admin", "technician", "dashboard", "chatbot_admin"})
+PRIVATE_ENDPOINTS = frozenset({"chatbot.reporter_chat_history"})
 
 
 def create_app(config_name=None):
@@ -81,6 +84,16 @@ def create_app(config_name=None):
 
     # 7. Terapkan header keamanan pada seluruh respons
     app.after_request(apply_security_headers)
+
+    @app.after_request
+    def apply_private_cache_control(response):
+        """Jangan cache respons privat yang memuat data operasional sensitif."""
+        if (
+            request.blueprint in STAFF_BLUEPRINTS
+            or request.endpoint in PRIVATE_ENDPOINTS
+        ):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     return app
 
