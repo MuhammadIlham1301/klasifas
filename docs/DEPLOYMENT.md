@@ -71,7 +71,7 @@ Isi minimum:
 ```dotenv
 FLASK_CONFIG=production
 SECRET_KEY=<64 karakter heksadesimal>
-DATABASE_URL=postgresql+psycopg2://<user>:<password>@<host>:5432/<database>
+DATABASE_URL=postgresql+psycopg2://DB_USER:CHANGE_ME@localhost:5432/klasifas_db
 TRUSTED_PROXIES_COUNT=1
 ML_CONFIDENCE_THRESHOLD=0.60
 ```

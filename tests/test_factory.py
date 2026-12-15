@@ -8,6 +8,17 @@ import dotenv
 import app as app_package
 import app.config as app_config_module
 
+TEST_ONLY_SECRET_KEY = "0" * 64
+TEST_ONLY_DEV_DATABASE_URL = (
+    "postgresql+psycopg2://dummy_user:dummy_password@localhost:5432/dummy_dev_db"
+)
+TEST_ONLY_TEST_DATABASE_URL = (
+    "postgresql+psycopg2://dummy_user:dummy_password@localhost:5432/dummy_test_db"
+)
+TEST_ONLY_OVERRIDE_DATABASE_URL = (
+    "postgresql+psycopg2://dummy_user:dummy_password@localhost:5432/dummy_override_db"
+)
+
 
 @pytest.fixture(autouse=True)
 def isolate_factory_environment():
@@ -27,12 +38,12 @@ def isolate_factory_environment():
     dotenv.load_dotenv = lambda *args, **kwargs: False
     os.environ["PYTHON_DOTENV_DISABLED"] = "true"
 
-    valid_key = "0123456789abcdef" * 4
-    os.environ["SECRET_KEY"] = valid_key
+    # Nilai dummy khusus test; tidak dipakai untuk koneksi nyata.
+    os.environ["SECRET_KEY"] = TEST_ONLY_SECRET_KEY
+    os.environ["DEV_DATABASE_URL"] = TEST_ONLY_DEV_DATABASE_URL
+    os.environ["TEST_DATABASE_URL"] = TEST_ONLY_TEST_DATABASE_URL
 
-    os.environ["DEV_DATABASE_URL"] = "postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_dev_db"
-    os.environ["TEST_DATABASE_URL"] = "postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_test_db"
-
+    # Pastikan FLASK_CONFIG dan DATABASE_URL bersih
     os.environ.pop("FLASK_CONFIG", None)
     os.environ.pop("DATABASE_URL", None)
 
@@ -42,6 +53,8 @@ def isolate_factory_environment():
         os.environ.clear()
         os.environ.update(saved_environ)
         dotenv.load_dotenv = saved_load_dotenv
+        # Pulihkan modul global in-place agar referensi yang sudah diimpor test lain
+        # melihat konfigurasi dari environment nyata, bukan dummy milik test ini.
         importlib.reload(app_config_module)
         importlib.reload(app_package)
 
@@ -221,7 +234,7 @@ def test_create_app_no_silent_fallback(monkeypatch, empty_flask_config):
     None,
     "",
     "short-key",
-    "0123456789abcdef" * 3 + "0123456789abcdeg",  # Karakter 'g' non-hex
+    TEST_ONLY_SECRET_KEY[:-1] + "g",  # Karakter 'g' non-hex
 ])
 def test_create_app_invalid_secret_key_fails(monkeypatch, invalid_secret):
     if invalid_secret is not None:
@@ -243,7 +256,7 @@ def test_create_app_production_class_override(monkeypatch):
     factory_mod = get_isolated_factory()
     import app.config
 
-    override_uri = "postgresql+psycopg2://override_user:pass@localhost:5432/override_db"
+    override_uri = TEST_ONLY_OVERRIDE_DATABASE_URL
     monkeypatch.setattr(app.config.ProductionConfig, 'SQLALCHEMY_DATABASE_URI', override_uri)
 
     app = factory_mod.create_app('production')

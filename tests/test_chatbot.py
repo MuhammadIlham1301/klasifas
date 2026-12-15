@@ -14,9 +14,11 @@ from app.models.user import User
 from app.routes.chatbot import chatbot_daily_limiter, chatbot_limiter
 from app.services import chatbot_service as service
 
-TOKEN = "Ab3dEf6hIj9lMn2pQr5tUv"
-FAKE_AI_KEY = "AIzaSyDummyKeyForRedactionTest12345"
-PASSWORD_HASH = generate_password_hash("Valid-Test-Pass-123!", method="scrypt")
+TEST_ONLY_TICKET_TOKEN = "TestOnlyTicketToken123"
+TEST_ONLY_GEMINI_API_KEY = "AIzaTestOnly000000000000000000000000"
+TEST_ONLY_GEMINI_CONFIG_KEY = "test-only-gemini-config-key"
+TEST_ONLY_PASSWORD = "Test-Only-Pass-123!"
+PASSWORD_HASH = generate_password_hash(TEST_ONLY_PASSWORD, method="scrypt")
 
 
 @pytest.fixture()
@@ -26,7 +28,7 @@ def app():
     chatbot_limiter.reset()
     chatbot_daily_limiter.reset()
     test_app = create_app("testing")
-    test_app.config.update(GEMINI_API_KEY="kunci-uji-rahasia")
+    test_app.config.update(GEMINI_API_KEY=TEST_ONLY_GEMINI_CONFIG_KEY)
 
     with test_app.app_context():
         baseline_faq_ids = set(db.session.scalars(select(FAQ.id)).all())
@@ -111,8 +113,8 @@ def test_reply_and_key_stays_server_side(app, monkeypatch):
     assert data["reply"] == "Halo!"
     assert data["source"] == "ai"
     req, timeout = calls[0]
-    assert "kunci-uji-rahasia" not in req.full_url
-    assert req.get_header("X-goog-api-key") == "kunci-uji-rahasia"
+    assert TEST_ONLY_GEMINI_CONFIG_KEY not in req.full_url
+    assert req.get_header("X-goog-api-key") == TEST_ONLY_GEMINI_CONFIG_KEY
     assert timeout == 12
     sent_payload = json.loads(req.data.decode())
     assert sent_payload["generationConfig"]["maxOutputTokens"] == 512
@@ -124,14 +126,17 @@ def test_access_token_and_api_key_are_redacted(app, monkeypatch):
     _post(
         app,
         {
-            "message": f"token saya {TOKEN} dan key {FAKE_AI_KEY}",
-            "history": [{"role": "user", "text": TOKEN}],
+            "message": (
+                f"token saya {TEST_ONLY_TICKET_TOKEN} "
+                f"dan key {TEST_ONLY_GEMINI_API_KEY}"
+            ),
+            "history": [{"role": "user", "text": TEST_ONLY_TICKET_TOKEN}],
         },
     )
 
     body_text = calls[0][0].data.decode()
-    assert TOKEN not in body_text
-    assert FAKE_AI_KEY not in body_text
+    assert TEST_ONLY_TICKET_TOKEN not in body_text
+    assert TEST_ONLY_GEMINI_API_KEY not in body_text
 
 
 def test_redact_secrets_covers_password_cookie_session_and_token():
@@ -143,7 +148,7 @@ def test_redact_secrets_covers_password_cookie_session_and_token():
         "Cookie: session=abc123\n"
         "session_id=xyz789\n"
         "Authorization: Bearer bearer.secret.value\n"
-        f"{secret_key} {lowercase_token} {FAKE_AI_KEY}"
+        f"{secret_key} {lowercase_token} {TEST_ONLY_GEMINI_API_KEY}"
     )
 
     cleaned = service.redact_secrets(raw)
@@ -156,7 +161,7 @@ def test_redact_secrets_covers_password_cookie_session_and_token():
         "bearer.secret.value",
         secret_key,
         lowercase_token,
-        FAKE_AI_KEY,
+        TEST_ONLY_GEMINI_API_KEY,
     ):
         assert secret not in cleaned
     assert "[kredensial disembunyikan]" in cleaned
@@ -266,7 +271,7 @@ def test_upstream_http_error_returns_safe_fallback(app, monkeypatch, code):
     assert response.status_code == 200
     data = response.get_json()
     assert data["source"] == "fallback"
-    assert "kunci-uji-rahasia" not in response.get_data(as_text=True)
+    assert TEST_ONLY_GEMINI_CONFIG_KEY not in response.get_data(as_text=True)
 
 
 def test_timeout_and_empty_reply_return_safe_fallback(app, monkeypatch):

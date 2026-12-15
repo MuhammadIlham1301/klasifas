@@ -642,9 +642,9 @@ FLASK_CONFIG=development
 SECRET_KEY=
 
 # Koneksi PostgreSQL
-DATABASE_URL=postgresql+psycopg2://klasifas_user:password_rahasia@localhost:5432/klasifas_db
-DEV_DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_dev_db
-TEST_DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_test_db
+DATABASE_URL=postgresql+psycopg2://DB_USER:CHANGE_ME@localhost:5432/klasifas_db
+DEV_DATABASE_URL=postgresql+psycopg2://DB_USER:CHANGE_ME@localhost:5432/klasifas_dev_db
+TEST_DATABASE_URL=postgresql+psycopg2://DB_USER:CHANGE_ME@localhost:5432/klasifas_test_db
 
 # Ambang batas keyakinan klasifikasi
 ML_CONFIDENCE_THRESHOLD=0.60

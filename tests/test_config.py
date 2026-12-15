@@ -50,12 +50,23 @@ def get_isolated_config():
     return module
 
 
-VALID_SECRET_KEY = "0123456789abcdef" * 4
+TEST_ONLY_SECRET_KEY = "0" * 64
+TEST_ONLY_SECRET_KEY_UPPER = "A" * 64
+TEST_ONLY_SECRET_KEY_MIXED = "0A" * 32
+TEST_ONLY_PROD_DATABASE_URL = (
+    "postgresql+psycopg2://dummy_user:dummy_password@localhost:5432/dummy_prod_db"
+)
+TEST_ONLY_ENV_DATABASE_URL = (
+    "postgresql+psycopg2://dummy_user:dummy_password@localhost:5432/dummy_env_db"
+)
+TEST_ONLY_DEV_DATABASE_URL = (
+    "postgresql+psycopg2://dummy_user:dummy_password@localhost:5432/dummy_dev_db"
+)
 
 
 class MockFlask:
     def __init__(self, **overrides):
-        self.config = {"SECRET_KEY": VALID_SECRET_KEY, **overrides}
+        self.config = {"SECRET_KEY": TEST_ONLY_SECRET_KEY, **overrides}
 
 
 # --- Skenario 1: Penolakan None, Kosong, dan Whitespace Tanpa Strip ---
@@ -64,9 +75,9 @@ class MockFlask:
     "",
     "   ",
     "\t\n",
-    " " + ("0123456789abcdef" * 4),   # 64 hex diawali spasi
-    ("0123456789abcdef" * 4) + " ",   # 64 hex diakhiri spasi
-    ("0123456789abcdef" * 2) + "  " + ("0123456789abcdef" * 2),  # spasi di tengah
+    " " + TEST_ONLY_SECRET_KEY,
+    TEST_ONLY_SECRET_KEY + " ",
+    TEST_ONLY_SECRET_KEY[:32] + "  " + TEST_ONLY_SECRET_KEY[32:],
 ])
 def test_secret_key_empty_or_whitespace_fails(monkeypatch, invalid_secret):
     if invalid_secret is not None:
@@ -100,7 +111,7 @@ def test_secret_key_invalid_length_fails(monkeypatch, invalid_length):
 
 # --- Skenario 3: Penolakan Karakter Non-Hexadecimal ---
 def test_secret_key_non_hex_fails(monkeypatch):
-    non_hex_secret = ("0123456789abcdef" * 3) + "0123456789abcdeg"  # 'g' bukan hex
+    non_hex_secret = TEST_ONLY_SECRET_KEY[:-1] + "g"
     monkeypatch.setenv("SECRET_KEY", non_hex_secret)
     cfg = get_isolated_config()
     with pytest.raises(ValueError, match="wajib tepat 64 karakter heksadesimal"):
@@ -109,9 +120,9 @@ def test_secret_key_non_hex_fails(monkeypatch):
 
 # --- Skenario 4: Token Valid 64 Karakter Hex Lolos ---
 @pytest.mark.parametrize("valid_secret", [
-    "0123456789abcdef" * 4,
-    "0123456789ABCDEF" * 4,
-    "0a1B2c3D4e5F6a7B8c9D0e1F2a3B4c5D6e7F8a9B0c1D2e3F4a5B6c7D8e9F0a1B"
+    TEST_ONLY_SECRET_KEY,
+    TEST_ONLY_SECRET_KEY_UPPER,
+    TEST_ONLY_SECRET_KEY_MIXED,
 ])
 def test_secret_key_valid_passes(monkeypatch, valid_secret):
     monkeypatch.setenv("SECRET_KEY", valid_secret)
@@ -121,7 +132,7 @@ def test_secret_key_valid_passes(monkeypatch, valid_secret):
 
 # --- Skenario 4b: Validasi Konfigurasi Numerik ---
 def test_numeric_config_defaults_are_valid(monkeypatch):
-    monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+    monkeypatch.setenv("SECRET_KEY", TEST_ONLY_SECRET_KEY)
     cfg = get_isolated_config()
 
     assert cfg.Config.ML_CONFIDENCE_THRESHOLD == pytest.approx(0.60)
@@ -141,7 +152,7 @@ def test_numeric_config_defaults_are_valid(monkeypatch):
     {"TRACK_RATE_LIMIT_WINDOW_SECONDS": 1},
 ])
 def test_numeric_config_valid_values(monkeypatch, overrides):
-    monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+    monkeypatch.setenv("SECRET_KEY", TEST_ONLY_SECRET_KEY)
     cfg = get_isolated_config()
     cfg.Config.init_app(MockFlask(**overrides))
 
@@ -157,7 +168,7 @@ def test_numeric_config_valid_values(monkeypatch, overrides):
     None,
 ])
 def test_ml_confidence_threshold_invalid(monkeypatch, value):
-    monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+    monkeypatch.setenv("SECRET_KEY", TEST_ONLY_SECRET_KEY)
     cfg = get_isolated_config()
 
     with pytest.raises(ValueError, match="ML_CONFIDENCE_THRESHOLD"):
@@ -166,7 +177,7 @@ def test_ml_confidence_threshold_invalid(monkeypatch, value):
 
 @pytest.mark.parametrize("value", [-1, 1.0, "1", True, None])
 def test_trusted_proxies_count_invalid(monkeypatch, value):
-    monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+    monkeypatch.setenv("SECRET_KEY", TEST_ONLY_SECRET_KEY)
     cfg = get_isolated_config()
 
     with pytest.raises(ValueError, match="TRUSTED_PROXIES_COUNT"):
@@ -186,7 +197,7 @@ def test_trusted_proxies_count_invalid(monkeypatch, value):
     ("TRACK_RATE_LIMIT_WINDOW_SECONDS", True),
 ])
 def test_rate_limit_config_invalid(monkeypatch, key, value):
-    monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+    monkeypatch.setenv("SECRET_KEY", TEST_ONLY_SECRET_KEY)
     cfg = get_isolated_config()
 
     with pytest.raises(ValueError, match=key):
@@ -200,7 +211,7 @@ def test_rate_limit_config_invalid(monkeypatch, key, value):
     ("TRACK_RATE_LIMIT_WINDOW_SECONDS", "0"),
 ])
 def test_numeric_env_invalid_fails_at_init(monkeypatch, key, value):
-    monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+    monkeypatch.setenv("SECRET_KEY", TEST_ONLY_SECRET_KEY)
     monkeypatch.setenv(key, value)
     cfg = get_isolated_config()
 
@@ -210,7 +221,7 @@ def test_numeric_env_invalid_fails_at_init(monkeypatch, key, value):
 
 # --- Skenario 5: Konsistensi Konfigurasi Efektif (cls.SECRET_KEY vs app.config) ---
 def test_effective_config_validation(monkeypatch):
-    valid_secret = "0123456789abcdef" * 4
+    valid_secret = TEST_ONLY_SECRET_KEY
     monkeypatch.setenv("SECRET_KEY", valid_secret)
     cfg = get_isolated_config()
 
@@ -249,7 +260,7 @@ def test_flask_config_valid_resolution(monkeypatch):
 
 # --- Skenario 7: Validasi Nilai Efektif ProductionConfig SQLALCHEMY_DATABASE_URI ---
 def test_production_database_uri_validation(monkeypatch):
-    valid_secret = "0123456789abcdef" * 4
+    valid_secret = TEST_ONLY_SECRET_KEY
     monkeypatch.setenv("SECRET_KEY", valid_secret)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     cfg = get_isolated_config()
@@ -270,11 +281,11 @@ def test_production_database_uri_validation(monkeypatch):
         cfg.ProductionConfig.init_app()
 
     # 3. app.config['SQLALCHEMY_DATABASE_URI'] terisi -> Lolos tanpa koneksi ke DB
-    mock_app_valid = MockFlask(db_uri="postgresql+psycopg2://user:pass@localhost:5432/prod_db")
+    mock_app_valid = MockFlask(db_uri=TEST_ONLY_PROD_DATABASE_URL)
     cfg.ProductionConfig.init_app(mock_app_valid)
 
     # 4. app.config['SQLALCHEMY_DATABASE_URI'] bernilai kosong padahal os.environ terisi -> Tetap ditolak (prioritas efektif)
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://user:pass@localhost:5432/env_db")
+    monkeypatch.setenv("DATABASE_URL", TEST_ONLY_ENV_DATABASE_URL)
     mock_app_override_empty = MockFlask(db_uri="")
     with pytest.raises(ValueError, match="Konfigurasi basis data produksi 'SQLALCHEMY_DATABASE_URI'"):
         cfg.ProductionConfig.init_app(mock_app_override_empty)
@@ -282,7 +293,7 @@ def test_production_database_uri_validation(monkeypatch):
 
 # --- Skenario 7b: Validasi Nilai Efektif DevelopmentConfig SQLALCHEMY_DATABASE_URI ---
 def test_development_database_uri_validation(monkeypatch):
-    valid_secret = "0123456789abcdef" * 4
+    valid_secret = TEST_ONLY_SECRET_KEY
     monkeypatch.setenv("SECRET_KEY", valid_secret)
     monkeypatch.delenv("DEV_DATABASE_URL", raising=False)
     cfg = get_isolated_config()
@@ -303,11 +314,11 @@ def test_development_database_uri_validation(monkeypatch):
         cfg.DevelopmentConfig.init_app()
 
     # 3. app.config['SQLALCHEMY_DATABASE_URI'] terisi -> Lolos tanpa koneksi ke DB
-    mock_app_valid = MockFlask(db_uri="postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_dev_db")
+    mock_app_valid = MockFlask(db_uri=TEST_ONLY_DEV_DATABASE_URL)
     cfg.DevelopmentConfig.init_app(mock_app_valid)
 
     # 4. app.config['SQLALCHEMY_DATABASE_URI'] bernilai kosong padahal os.environ terisi -> Tetap ditolak
-    monkeypatch.setenv("DEV_DATABASE_URL", "postgresql+psycopg2://postgres:postgres@localhost:5432/klasifas_dev_db")
+    monkeypatch.setenv("DEV_DATABASE_URL", TEST_ONLY_DEV_DATABASE_URL)
     mock_app_override_empty = MockFlask(db_uri="")
     with pytest.raises(ValueError, match="Konfigurasi basis data development 'SQLALCHEMY_DATABASE_URI'"):
         cfg.DevelopmentConfig.init_app(mock_app_override_empty)
