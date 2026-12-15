@@ -19,7 +19,7 @@ Sudah disediakan:
 
 Belum termasuk pada tahap ini:
 
-- Rate limit `/lapor`.
+- Rate limit tambahan pada level Nginx untuk `/lapor`.
 - Health check aplikasi.
 - HSTS aktif (sengaja dikomentari).
 - Dependency lock dan audit kerentanan.
@@ -71,7 +71,7 @@ Isi minimum:
 ```dotenv
 FLASK_CONFIG=production
 SECRET_KEY=<64 karakter heksadesimal>
-DATABASE_URL=postgresql+psycopg2://DB_USER:CHANGE_ME@localhost:5432/klasifas_db
+DATABASE_URL=postgresql+psycopg://DB_USER:CHANGE_ME@localhost:5432/klasifas_db
 TRUSTED_PROXIES_COUNT=1
 ML_CONFIDENCE_THRESHOLD=0.60
 ```
@@ -89,10 +89,13 @@ Ketentuan:
 - `DEV_DATABASE_URL` dan `TEST_DATABASE_URL` tidak dipakai oleh
   `ProductionConfig`; jangan mengisinya dengan kredensial produksi.
 - File environment hanya boleh dibaca root dan group service (`0640 root:klasifas`).
-- `TRUSTED_PROXIES_COUNT=1` hanya benar jika tepat ada satu reverse proxy
-  tepercaya (Nginx) di depan Gunicorn. Jika ada CDN tambahan, sesuaikan jumlah hop.
-- `GUNICORN_WORKERS` opsional; nilai default dihitung oleh
-  `deploy/gunicorn.conf.py`.
+- `TRUSTED_PROXIES_COUNT=1` digunakan jika tepat ada satu reverse proxy
+  tepercaya (Nginx) di depan Gunicorn. Nginx harus meneruskan `X-Real-IP`
+  menggunakan `$remote_addr`. Jika ada proxy tambahan, evaluasi rantai proxy
+  dan jumlah hop sebelum mengubah konfigurasi.
+- `GUNICORN_WORKERS` default `1` dan `GUNICORN_TIMEOUT` default `30` detik,
+  sesuai `deploy/gunicorn.conf.py`. Pertahankan satu worker agar rate limiter
+  in-memory tidak memiliki penghitung terpisah per worker.
 
 ### 3.1 Konfigurasi backup dan restore
 
@@ -407,14 +410,14 @@ memerlukan persetujuan eksplisit.
   Batasi akses ke `BACKUP_DIR` dan remote.
 - `restore.sh` menolak target sistem, path arsip tidak aman, dan symlink di
   arsip uploads. Target production memerlukan override dan dua konfirmasi.
-- HSTS, rate limit `/lapor`, dan health check adalah pekerjaan tahap berikutnya.
+- HSTS, rate limit tambahan pada level Nginx untuk `/lapor`, dan health check adalah pekerjaan tahap berikutnya.
 
 ## 13. Batasan yang diketahui
 
 - `requirements-prod.txt` masih mengimpor `requirements.txt`, sehingga `pytest`
   ikut terpasang. Pemisahan dependency runtime penuh adalah pekerjaan P1.
-- Rate limiter login masih in-memory per worker Gunicorn. Ini belum diselesaikan
-  pada tahap ini.
+- Rate limiter login masih in-memory per worker Gunicorn. Gunakan satu worker
+  untuk MVP; limiter eksternal diperlukan jika jumlah worker ditambah.
 - Backup adalah `pg_dump` logis; belum ada WAL/PITR, enkripsi bawaan, atau
   verifikasi restore otomatis.
 - `restore.sh` memerlukan role yang menjadi owner database target agar
