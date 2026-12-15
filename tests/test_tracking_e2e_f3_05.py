@@ -13,14 +13,18 @@ Mencakup 6 Skenario E2E:
 from datetime import datetime, timezone
 import hashlib
 import re
+import secrets
 
 import pytest
 from flask import g
 from sqlalchemy import delete, select, update
+from werkzeug.security import generate_password_hash
 
 from app.extensions import db
+from app.models.audit_log import AuditLog
 from app.models.category import Category
 from app.models.ticket import Ticket
+from app.models.user import User
 from app.services.ticket_report import BUILDING_NAME
 from app.utils.rate_limiter import track_limiter
 
@@ -365,3 +369,175 @@ def test_e2e_06_direct_access_lapor_sukses_redirects(client):
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/lapor")
 
+
+# ==============================================================================
+# Skenario E2E-07: Alur Lintas-Peran Penuh via HTTP (FR-01, FR-02, FR-04, FR-05, FR-06)
+# ==============================================================================
+@pytest.fixture()
+def e2e_staff(app):
+    """Buat Admin Sarpras dan Teknisi aktif, lalu hapus setelah test."""
+    suffix = secrets.token_hex(4)
+    password_hash = generate_password_hash("E2E-Only-Pass-123!", method="scrypt")
+    admin = User(
+        username=f"e2e_admin_{suffix}",
+        full_name="Admin E2E Sarpras",
+        password_hash=password_hash,
+        role="admin_sarpras",
+        is_active=True,
+    )
+    technician = User(
+        username=f"e2e_tech_{suffix}",
+        full_name="Teknisi E2E Lapangan",
+        password_hash=password_hash,
+        role="teknisi",
+        is_active=True,
+    )
+    db.session.add_all([admin, technician])
+    db.session.flush()
+    admin_id, technician_id = admin.id, technician.id
+    try:
+        yield admin, technician
+    finally:
+        db.session.rollback()
+        db.session.execute(
+            delete(User).where(User.id.in_([admin_id, technician_id]))
+        )
+        db.session.commit()
+
+
+def _login_staff(client, user):
+    """Ganti sesi staf aktif (Admin atau Teknisi) untuk test client."""
+    with client.session_transaction() as sess:
+        sess.clear()
+        sess["user_id"] = user.id
+        sess["role"] = user.role
+
+
+def _fetch_ticket(ticket_code):
+    db.session.expire_all()
+    return db.session.scalar(select(Ticket).where(Ticket.ticket_code == ticket_code))
+
+
+def _track(client, ticket_code, access_token):
+    # Pelacakan adalah alur publik; keluar dari sesi staf agar render bersih.
+    with client.session_transaction() as sess:
+        sess.clear()
+    csrf = _get_csrf_token(client, "/lacak")
+    response = client.post(
+        "/lacak",
+        data={
+            "csrf_token": csrf,
+            "ticket_code": ticket_code,
+            "access_token": access_token,
+        },
+    )
+    assert response.status_code == 200
+    return response.get_data(as_text=True)
+
+
+def test_e2e_07_full_cross_role_http_flow_and_diproses_privacy(client, e2e_staff):
+    admin, technician = e2e_staff
+    category = db.session.scalar(
+        select(Category).where(Category.code == "K1")
+    )
+    assert category is not None
+
+    # 1. Pelapor mengirim laporan -> tiket berstatus Baru
+    ticket_code, access_token, _ = _submit_valid_report(
+        client,
+        description="Lampu ruang kelas padam total sejak pagi.",
+        room_name="Ruang 5.1",
+    )
+    ticket = _fetch_ticket(ticket_code)
+    assert ticket is not None
+    assert ticket.status == "Baru"
+    ticket_id = ticket.id
+
+    # 2. Admin Sarpras memverifikasi kategori -> Terverifikasi
+    _login_staff(client, admin)
+    csrf = _get_csrf_token(client, f"/admin/tiket/{ticket_id}/verifikasi")
+    verify_resp = client.post(
+        f"/admin/tiket/{ticket_id}/verifikasi",
+        data={
+            "csrf_token": csrf,
+            "official_category_id": str(category.id),
+            "note": "Kategori dikonfirmasi saat verifikasi",
+        },
+        follow_redirects=True,
+    )
+    assert verify_resp.status_code == 200
+    ticket = _fetch_ticket(ticket_code)
+    assert ticket.status == "Terverifikasi"
+    assert ticket.official_category_id == category.id
+
+    # 3. Admin Sarpras menugaskan teknisi -> status tetap Terverifikasi
+    csrf = _get_csrf_token(client, f"/admin/tiket/{ticket_id}/verifikasi")
+    assign_resp = client.post(
+        f"/admin/tiket/{ticket_id}/penugasan",
+        data={
+            "csrf_token": csrf,
+            "technician_id": str(technician.id),
+            "note": "Penugasan teknisi lapangan",
+        },
+        follow_redirects=True,
+    )
+    assert assign_resp.status_code == 200
+    ticket = _fetch_ticket(ticket_code)
+    assert ticket.status == "Terverifikasi"
+    assert ticket.assigned_technician_id == technician.id
+
+    # 4. Teknisi memulai pengerjaan -> Diproses
+    _login_staff(client, technician)
+    csrf = _get_csrf_token(client, f"/teknisi/tiket/{ticket_id}")
+    proses_resp = client.post(
+        f"/teknisi/tiket/{ticket_id}/status",
+        data={
+            "csrf_token": csrf,
+            "new_status": "Diproses",
+            "note": "Mulai pemeriksaan instalasi listrik",
+        },
+        follow_redirects=True,
+    )
+    assert proses_resp.status_code == 200
+    ticket = _fetch_ticket(ticket_code)
+    assert ticket.status == "Diproses"
+    assert ticket.resolution_note is None
+
+    # 5. Pelacakan publik saat Diproses: status tampil, resolution_note & teknisi tersembunyi
+    html_diproses = _track(client, ticket_code, access_token)
+    assert ticket_code in html_diproses
+    assert "Diproses" in html_diproses
+    assert "Mulai pemeriksaan instalasi listrik" not in html_diproses
+    assert "Catatan Tindakan" not in html_diproses
+    assert technician.full_name not in html_diproses
+    assert technician.username not in html_diproses
+
+    # 6. Teknisi menyelesaikan pengerjaan -> Selesai dengan catatan wajib
+    resolution_note = "Penggantian MCB dan pengujian instalasi selesai."
+    _login_staff(client, technician)
+    csrf = _get_csrf_token(client, f"/teknisi/tiket/{ticket_id}")
+    selesai_resp = client.post(
+        f"/teknisi/tiket/{ticket_id}/status",
+        data={
+            "csrf_token": csrf,
+            "new_status": "Selesai",
+            "note": resolution_note,
+        },
+        follow_redirects=True,
+    )
+    assert selesai_resp.status_code == 200
+    ticket = _fetch_ticket(ticket_code)
+    assert ticket.status == "Selesai"
+    assert ticket.resolution_note == resolution_note
+    assert ticket.resolved_at is not None
+
+    # 7. Pelacakan publik saat Selesai: catatan tindakan tampil, identitas teknisi tetap tersembunyi
+    html_selesai = _track(client, ticket_code, access_token)
+    assert "Selesai" in html_selesai
+    assert resolution_note in html_selesai
+    assert technician.full_name not in html_selesai
+    assert technician.username not in html_selesai
+
+    # Bersihkan audit log tiket ini agar teardown fixture dapat menghapus tiket (FK RESTRICT).
+    db.session.execute(delete(AuditLog).where(AuditLog.ticket_id == ticket_id))
+    db.session.commit()
