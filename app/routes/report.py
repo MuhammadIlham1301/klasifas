@@ -30,9 +30,18 @@ from app.services.ticket_report import (
     validate_report_form,
 )
 from app.services.ticket_tracking import get_ticket_tracking_info
-from app.utils.rate_limiter import get_client_ip, track_limiter
+from app.utils.rate_limiter import (
+    SlidingWindowRateLimiter,
+    get_client_ip,
+    track_limiter,
+)
 
 report_bp = Blueprint("report", __name__)
+
+REPORT_RATE_LIMIT_PER_MINUTE = 10
+report_limiter = SlidingWindowRateLimiter(
+    limit=REPORT_RATE_LIMIT_PER_MINUTE, window_seconds=60
+)
 
 
 def _render_form(categories, errors=None, form=None, status=200):
@@ -79,6 +88,18 @@ def report_form():
     categories = get_active_categories()
 
     if request.method == "POST":
+        is_allowed, retry_after = report_limiter.hit(get_client_ip(request))
+        if not is_allowed:
+            flash(
+                "Batas frekuensi pengiriman laporan tercapai. Silakan coba beberapa saat lagi.",
+                "danger",
+            )
+            response = make_response(
+                _render_form(categories, form=request.form, status=429)
+            )
+            response.headers["Retry-After"] = str(retry_after)
+            return response
+
         try:
             data = validate_report_form(request.form, categories)
         except ReportValidationError as exc:
