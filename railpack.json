@@ -3,7 +3,6 @@
   "steps": {
     "install": {
       "commands": [
-        "...",
         "python -m pip install --upgrade --no-cache-dir pip==26.2.2 setuptools==84.1.0",
         {
           "src": "requirements-prod.lock.txt",
