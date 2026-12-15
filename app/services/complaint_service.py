@@ -431,8 +431,11 @@ def verify_ticket_category(
     Aturan:
     - new_category_id wajib ada dalam daftar kategori aktif K1-K7.
     - Validasi dan sanitasi catatan audit dilakukan di awal sebelum mutasi tiket.
+    - Perubahan kategori hanya diizinkan pada status 'Baru' atau 'Terverifikasi'.
+    - Perubahan kategori pada 'Diproses'/'Selesai' ditolak dengan InvalidTicketStatusError.
     - Jika tiket berstatus 'Baru', transisi status didelegasikan ke transition_ticket_status(commit=False).
-    - Jika tiket non-Baru memiliki needs_manual_verification=True, flag dibersihkan tanpa mengubah status.
+    - Jika tiket non-Baru memiliki needs_manual_verification=True dan kategori tidak berubah,
+      flag dibersihkan tanpa mengubah status (no-op koreksi).
     - Mutasi kategori resmi dicatat dengan log_category_change().
     - Mutasi tiket dan seluruh AuditLog dicatat dalam transaksi tunggal (commit atomik).
 
@@ -455,6 +458,12 @@ def verify_ticket_category(
 
     old_category_id = ticket.official_category_id
     category_changed = old_category_id != new_category_id
+
+    if category_changed and ticket.status in ("Diproses", "Selesai"):
+        raise InvalidTicketStatusError(
+            f"Kategori resmi tiket berstatus '{ticket.status}' tidak dapat diubah; "
+            "koreksi kategori hanya diizinkan pada status Baru atau Terverifikasi."
+        )
 
     # 3. Transisi status hanya dijalankan jika tiket masih berstatus 'Baru'
     status_changed = False

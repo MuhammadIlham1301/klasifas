@@ -182,6 +182,21 @@
                 <h2 class="h5 fw-semibold mb-0 text-dark">Verifikasi & Koreksi Kategori</h2>
             </div>
             <div class="card-body">
+                {% if ticket.status in ('Diproses', 'Selesai') %}
+                <div class="alert alert-info d-flex gap-2" role="alert">
+                    <i class="bi bi-lock-fill flex-shrink-0" aria-hidden="true"></i>
+                    <span>
+                        Kategori resmi tiket ini sudah dibekukan pada status
+                        <strong>{{ ticket.status }}</strong>. Koreksi kategori hanya dapat
+                        dilakukan pada status Baru atau Terverifikasi.
+                    </span>
+                </div>
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('admin.ticket_queue') }}" class="btn btn-outline-secondary py-2">
+                        Kembali ke Antrean
+                    </a>
+                </div>
+                {% else %}
                 <form method="POST" action="{{ url_for('admin.verify_ticket', ticket_id=ticket.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -232,6 +247,7 @@
                         </a>
                     </div>
                 </form>
+                {% endif %}
             </div>
         </div>
 

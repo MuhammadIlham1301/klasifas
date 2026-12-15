@@ -465,7 +465,7 @@ def test_verify_ticket_category_non_baru_clears_flag_without_category_change_no_
 
 def test_verify_ticket_category_non_baru_clears_flag_with_category_change(app):
     """
-    Memverifikasi tiket non-Baru dengan flag manual yang mengalami koreksi kategori
+    Memverifikasi tiket Terverifikasi dengan flag manual yang mengalami koreksi kategori
     berhasil mengubah kategori dan membersihkan flag, dengan tepat 1 audit kategori
     dan 0 audit status.
     """
@@ -475,7 +475,7 @@ def test_verify_ticket_category_non_baru_clears_flag_with_category_change(app):
 
         admin = _create_user("admin_sarpras", "admin")
         ticket = _create_dummy_ticket(
-            status="Diproses",
+            status="Terverifikasi",
             needs_manual=True,
             official_category_id=cat1.id,
         )
@@ -484,12 +484,12 @@ def test_verify_ticket_category_non_baru_clears_flag_with_category_change(app):
             ticket=ticket,
             new_category_id=cat2.id,
             actor_user=admin,
-            note="Koreksi kategori pada tiket yang sedang diproses",
+            note="Koreksi kategori pada tiket terverifikasi",
         )
 
         assert cat_changed is True
         assert status_changed is False
-        assert ticket.status == "Diproses"
+        assert ticket.status == "Terverifikasi"
         assert ticket.official_category_id == cat2.id
         assert ticket.needs_manual_verification is False
 
@@ -501,6 +501,37 @@ def test_verify_ticket_category_non_baru_clears_flag_with_category_change(app):
         assert audits[0].action == "category_changed"
         assert audits[0].old_value == str(cat1.id)
         assert audits[0].new_value == str(cat2.id)
+
+
+def test_verify_ticket_category_rejects_category_change_on_diproses(app):
+    """
+    Perubahan kategori pada tiket Diproses ditolak tanpa mutasi data maupun audit log.
+    """
+    with app.app_context():
+        active_cats = get_active_categories()
+        cat1, cat2 = active_cats[0], active_cats[1]
+
+        admin = _create_user("admin_sarpras", "admin")
+        ticket = _create_dummy_ticket(
+            status="Diproses",
+            needs_manual=False,
+            official_category_id=cat1.id,
+        )
+
+        with pytest.raises(InvalidTicketStatusError):
+            verify_ticket_category(
+                ticket=ticket,
+                new_category_id=cat2.id,
+                actor_user=admin,
+                note="Koreksi tidak diizinkan saat Diproses",
+            )
+
+        db.session.refresh(ticket)
+        assert ticket.status == "Diproses"
+        assert ticket.official_category_id == cat1.id
+        assert db.session.scalars(
+            select(AuditLog).where(AuditLog.ticket_id == ticket.id)
+        ).all() == []
 
 
 # ==============================================================================

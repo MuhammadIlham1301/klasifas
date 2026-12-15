@@ -324,8 +324,9 @@ def test_assign_technician_rejected_on_done_ticket(client):
     )
     db.session.commit()
 
-    resp = client.get(f"/admin/tiket/{ticket.id}/verifikasi")
-    csrf_token = _extract_csrf(resp)
+    # Halaman verifikasi status Selesai bersifat read-only (tanpa form/CSRF),
+    # jadi token diambil dari form publik stabil dalam sesi yang sama.
+    csrf_token = _extract_csrf(client.get("/lapor"))
 
     post_resp = client.post(
         f"/admin/tiket/{ticket.id}/penugasan",

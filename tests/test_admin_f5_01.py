@@ -8,7 +8,7 @@ Mencakup seluruh kriteria penerimaan (AC-1 s.d. AC-6):
 3. AC-3: Penyajian foto bukti aman (GET /admin/tiket/<id>/foto).
 4. AC-4: Verifikasi tiket 'Baru' -> 'Terverifikasi' & unflag manual verification.
 5. AC-5: Integritas AuditLog atomik & bebas redundansi (idempoten).
-6. Pengujian koreksi kategori pada status 'Terverifikasi', 'Diproses', dan 'Selesai'
+6. Koreksi kategori hanya diizinkan pada 'Baru'/'Terverifikasi'; 'Diproses'/'Selesai' ditolak
    (status tidak boleh mundur atau berubah otomatis).
 7. Penanganan tiket fallback manual F4-05.
 8. Proteksi CSRF & validasi input kategori K1-K7.
@@ -488,19 +488,18 @@ def test_reverify_same_category_does_not_create_duplicate_audit(client):
 
 
 # ==============================================================================
-# 6. Pengujian Koreksi Kategori pada Status Terverifikasi, Diproses, dan Selesai
+# 6. Koreksi Kategori Hanya pada Status Baru/Terverifikasi
 # ==============================================================================
 
 
-@pytest.mark.parametrize("fixed_status", ["Terverifikasi", "Diproses", "Selesai"])
-def test_category_correction_does_not_alter_status(client, fixed_status):
-    """Koreksi kategori pada tiket tidak boleh mengubah status tiket operasional."""
+def test_category_correction_allowed_on_terverifikasi(client):
+    """Koreksi kategori pada tiket Terverifikasi diizinkan dan tidak mengubah status."""
     admin = _login_as(client, "admin_sarpras")
     k1 = db.session.scalar(select(Category).where(Category.code == "K1"))
     k2 = db.session.scalar(select(Category).where(Category.code == "K2"))
 
     ticket = _create_dummy_ticket(
-        status=fixed_status,
+        status="Terverifikasi",
         official_category_id=k1.id,
     )
     db.session.commit()
@@ -514,7 +513,7 @@ def test_category_correction_does_not_alter_status(client, fixed_status):
         data={
             "csrf_token": csrf_token,
             "official_category_id": str(k2.id),
-            "note": f"Koreksi saat berstatus {fixed_status}",
+            "note": "Koreksi saat berstatus Terverifikasi",
         },
         follow_redirects=True,
     )
@@ -522,7 +521,7 @@ def test_category_correction_does_not_alter_status(client, fixed_status):
 
     # Verifikasi status TIDAK mundur dan tetap sama
     db.session.refresh(ticket)
-    assert ticket.status == fixed_status
+    assert ticket.status == "Terverifikasi"
     assert ticket.official_category_id == k2.id
 
     # Verifikasi hanya ada 1 log audit (category_changed), TANPA status_changed
@@ -534,6 +533,118 @@ def test_category_correction_does_not_alter_status(client, fixed_status):
     assert logs[0].old_value == str(k1.id)
     assert logs[0].new_value == str(k2.id)
     assert logs[0].actor_user_id == admin.id
+
+
+@pytest.mark.parametrize("locked_status", ["Diproses", "Selesai"])
+def test_category_correction_rejected_on_locked_status(app, locked_status):
+    """Perubahan kategori pada Diproses/Selesai ditolak tanpa mutasi maupun audit."""
+    admin = _create_user("admin_sarpras", "admin_sarpras")
+    k1 = db.session.scalar(select(Category).where(Category.code == "K1"))
+    k2 = db.session.scalar(select(Category).where(Category.code == "K2"))
+
+    ticket = _create_dummy_ticket(
+        status=locked_status,
+        official_category_id=k1.id,
+    )
+    db.session.commit()
+
+    with pytest.raises(InvalidTicketStatusError):
+        verify_ticket_category(
+            ticket=ticket,
+            new_category_id=k2.id,
+            actor_user=admin,
+            note="Tidak boleh mengubah kategori",
+        )
+
+    db.session.refresh(ticket)
+    assert ticket.status == locked_status
+    assert ticket.official_category_id == k1.id
+    assert db.session.scalars(
+        select(AuditLog).where(AuditLog.ticket_id == ticket.id)
+    ).all() == []
+
+
+@pytest.mark.parametrize("locked_status", ["Diproses", "Selesai"])
+def test_category_noop_clears_manual_flag_on_locked_status(app, locked_status):
+    """No-op kategori sama pada status terkunci tetap boleh membersihkan flag manual."""
+    admin = _create_user("admin_sarpras", "admin_sarpras")
+    k1 = db.session.scalar(select(Category).where(Category.code == "K1"))
+
+    ticket = _create_dummy_ticket(
+        status=locked_status,
+        needs_manual=True,
+        official_category_id=k1.id,
+    )
+    db.session.commit()
+
+    ticket, category_changed, status_changed = verify_ticket_category(
+        ticket=ticket,
+        new_category_id=k1.id,
+        actor_user=admin,
+        note="Konfirmasi kategori sama",
+    )
+
+    assert category_changed is False
+    assert status_changed is False
+    assert ticket.status == locked_status
+    assert ticket.official_category_id == k1.id
+    assert ticket.needs_manual_verification is False
+    assert db.session.scalars(
+        select(AuditLog).where(AuditLog.ticket_id == ticket.id)
+    ).all() == []
+
+
+@pytest.mark.parametrize("locked_status", ["Diproses", "Selesai"])
+def test_verify_route_rejects_category_change_on_locked_status(client, locked_status):
+    """POST route menampilkan flash danger dan tidak mengubah kategori tiket terkunci."""
+    _login_as(client, "admin_sarpras")
+    k1 = db.session.scalar(select(Category).where(Category.code == "K1"))
+    k2 = db.session.scalar(select(Category).where(Category.code == "K2"))
+
+    ticket = _create_dummy_ticket(
+        status=locked_status,
+        official_category_id=k1.id,
+    )
+    db.session.commit()
+
+    resp = client.get(f"/admin/tiket/{ticket.id}/verifikasi")
+    assert resp.status_code == 200
+    csrf_token = _extract_csrf(resp)
+
+    post_resp = client.post(
+        f"/admin/tiket/{ticket.id}/verifikasi",
+        data={
+            "csrf_token": csrf_token,
+            "official_category_id": str(k2.id),
+            "note": "Percobaan koreksi",
+        },
+        follow_redirects=True,
+    )
+    assert post_resp.status_code == 200
+    assert "tidak dapat diubah" in post_resp.get_data(as_text=True)
+
+    db.session.refresh(ticket)
+    assert ticket.status == locked_status
+    assert ticket.official_category_id == k1.id
+
+
+@pytest.mark.parametrize("locked_status", ["Diproses", "Selesai"])
+def test_verify_form_read_only_on_locked_status(client, locked_status):
+    """Form kategori tidak dirender sebagai input pada status Diproses/Selesai."""
+    _login_as(client, "admin_sarpras")
+    k1 = db.session.scalar(select(Category).where(Category.code == "K1"))
+
+    ticket = _create_dummy_ticket(
+        status=locked_status,
+        official_category_id=k1.id,
+    )
+    db.session.commit()
+
+    resp = client.get(f"/admin/tiket/{ticket.id}/verifikasi")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "sudah dibekukan" in html
+    assert 'name="official_category_id"' not in html
 
 
 def test_verify_timeline_shows_category_names_not_raw_ids(client):

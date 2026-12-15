@@ -166,6 +166,9 @@ def verify_ticket(ticket_id: int):
     except CategoryValidationError as exc:
         flash(str(exc), "danger")
         return redirect(url_for("admin.verify_ticket_form", ticket_id=ticket.id))
+    except InvalidTicketStatusError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("admin.verify_ticket_form", ticket_id=ticket.id))
     except Exception:
         current_app.logger.exception(
             "Gagal memproses verifikasi kategori tiket %s", ticket.id
