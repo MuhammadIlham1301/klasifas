@@ -162,13 +162,16 @@ def classify_ticket_description(
         )
         return _fallback_result(f"INFERENCE_ERROR:{exc.__class__.__name__}")
 
-    # 5. Resolusi ID Kategori dari Basis Data
+    # 5. Resolusi ID Kategori dari Basis Data (hanya kategori aktif)
     category_id = db.session.scalar(
-        select(Category.id).where(Category.code == predicted_code)
+        select(Category.id).where(
+            Category.code == predicted_code,
+            Category.is_active.is_(True),
+        )
     )
     if category_id is None:
         logger.warning(
-            "Klasifikasi fallback: kode kategori '%s' tidak ditemukan di basis data",
+            "Klasifikasi fallback: kode kategori '%s' tidak ditemukan atau nonaktif di basis data",
             predicted_code,
         )
         return _fallback_result("CATEGORY_NOT_FOUND_IN_DB")

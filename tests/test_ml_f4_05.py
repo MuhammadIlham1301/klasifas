@@ -323,6 +323,64 @@ def test_mocked_classifier_below_threshold(app):
     assert result.needs_manual_verification is True
 
 
+def test_mocked_classifier_inactive_predicted_category_falls_back(app):
+    """Kategori prediksi yang nonaktif harus memicu fallback manual, bukan dipakai."""
+    category = db.session.scalar(select(Category).where(Category.code == "K5"))
+    assert category is not None
+    category.is_active = False
+    db.session.flush()
+
+    mock_model = MagicMock()
+    mock_model.classes_ = ["K1", "K2", "K3", "K4", "K5", "K6", "K7"]
+    mock_model.predict_proba.return_value = [
+        [0.02, 0.03, 0.01, 0.02, 0.85, 0.05, 0.02]
+    ]
+
+    mock_vectorizer = MagicMock()
+    mock_vectorizer.transform.return_value = [[1, 0, 0]]
+
+    result = classify_ticket_description(
+        "AC di ruang kelas panas dan tidak dingin sama sekali",
+        model_override=mock_model,
+        vectorizer_override=mock_vectorizer,
+    )
+
+    assert result.is_fallback is True
+    assert result.needs_manual_verification is True
+    assert result.predicted_category_id is None
+    assert result.predicted_category_code is None
+    assert result.fallback_reason == "CATEGORY_NOT_FOUND_IN_DB"
+
+
+def test_mocked_classifier_unknown_predicted_category_falls_back(app, monkeypatch):
+    """Kode kategori prediksi yang tidak ada di basis data harus memicu fallback manual."""
+    mock_model = MagicMock()
+    mock_model.classes_ = ["K1", "K2", "K3", "K4", "K5", "K6", "K7"]
+    mock_model.predict_proba.return_value = [
+        [0.02, 0.03, 0.01, 0.02, 0.85, 0.05, 0.02]
+    ]
+
+    mock_vectorizer = MagicMock()
+    mock_vectorizer.transform.return_value = [[1, 0, 0]]
+
+    from app.services import classification_service
+
+    monkeypatch.setattr(
+        classification_service, "predict_category", lambda *a, **k: ("K9", 0.85)
+    )
+
+    result = classify_ticket_description(
+        "AC di ruang kelas panas dan tidak dingin sama sekali",
+        model_override=mock_model,
+        vectorizer_override=mock_vectorizer,
+    )
+
+    assert result.is_fallback is True
+    assert result.needs_manual_verification is True
+    assert result.predicted_category_id is None
+    assert result.fallback_reason == "CATEGORY_NOT_FOUND_IN_DB"
+
+
 # ==============================================================================
 # 5. Pengujian Integrasi Alur Pelaporan (/lapor) & Integritas Deskripsi Asli
 # ==============================================================================
