@@ -26,13 +26,13 @@ Setel variabel berikut pada tab **Variables** di service web Railway:
 |---|---|---|
 | `FLASK_CONFIG` | `production` | Wajib disetel eksplisit agar perintah CLI Flask (`db upgrade`, `create-staff`) memakai `ProductionConfig` tanpa *silent fallback*. |
 | `SECRET_KEY` | `<64 karakter hex>` | Wajib tepat **64 karakter heksadesimal** (32 bytes). Generate dengan `python -c "import secrets; print(secrets.token_hex(32))"`. Jangan pakai nilai development. |
-| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | Hubungkan langsung ke service PostgreSQL Railway menggunakan *Variable Reference*. Pastikan skema URL `postgresql://...` atau `postgresql+psycopg2://...` (bukan `postgres://`). |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | Hubungkan langsung ke service PostgreSQL Railway menggunakan *Variable Reference*. Pastikan skema URL `postgresql://...` atau `postgresql+psycopg://...` (bukan `postgres://`). |
 
-### 2.2 Sangat Disarankan untuk Lingkungan Proxy Railway
+### 2.2 Opsional (Proxy)
 
-| Variabel | Nilai Disarankan | Keterangan |
+| Variabel | Default | Keterangan |
 |---|---|---|
-| `TRUSTED_PROXIES_COUNT` | `1` | Mengaktifkan Werkzeug `ProxyFix` di `app/__init__.py` agar rate limiter (`/lacak`, login, chatbot) membaca IP klien asli dari `X-Forwarded-For` edge proxy Railway, bukan seluruh pengguna berbagi satu IP proxy. |
+| `TRUSTED_PROXIES_COUNT` | `0` | Mengatur jumlah proxy tepercaya untuk header `X-Forwarded-For` melalui Werkzeug `ProxyFix`. Nilai lebih dari `0` mengaktifkan `ProxyFix` pada aplikasi. Variabel ini bukan syarat agar rate limiter membaca IP klien Railway. Rate limiter KlasiFas menggunakan header `X-Real-IP` dan sengaja tidak mempercayai `X-Forwarded-For`. Jangan mengubah nilai ini tanpa memahami rantai proxy dan sumber header yang dipercaya. |
 
 ### 2.3 Opsional (Chatbot, ML, & Tuning Gunicorn)
 
@@ -64,7 +64,7 @@ Setel variabel berikut pada tab **Variables** di service web Railway:
      ```
    - *(Fallback jika service memakai Nixpacks)*: Setel **Build Command** menjadi `pip install -r requirements-prod.txt` dan **Start Command** menjadi `gunicorn --config deploy/gunicorn.railway.conf.py --bind 0.0.0.0:$PORT wsgi:app` di Settings.
 3. **Isi Environment Variables:**
-   - Masukkan `FLASK_CONFIG`, `SECRET_KEY`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`), `TRUSTED_PROXIES_COUNT=1`, serta variabel opsional seperti `GEMINI_API_KEY`.
+   - Masukkan `FLASK_CONFIG`, `SECRET_KEY`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`), serta variabel opsional seperti `GEMINI_API_KEY`. `TRUSTED_PROXIES_COUNT` tidak perlu disetel untuk konfigurasi rate limiter standar.
 4. **Jalankan Migrasi Database:**
    - **Jika database masih mencatat revision legacy `0003_add_ticket_photo_constraints`** (33 karakter), normalisasi dulu sebelum upgrade:
      ```bash
@@ -94,7 +94,7 @@ Setel variabel berikut pada tab **Variables** di service web Railway:
 - **Healthcheck Path:** Endpoint root `GET /` mengembalikan redirect HTTP `302` ke `/auth/pelapor/login`. Jika Anda mengaktifkan *HTTP Healthcheck* pada Railway Settings, gunakan `/auth/pelapor/login` atau `/lapor` (keduanya mengembalikan HTTP `200`).
 - **Penyimpanan Foto Unggahan (`uploads/`):** Filesystem container Railway bersifat *ephemeral* (terhapus saat redeploy). Jika foto bukti tiket harus bertahan antar deploy, pasang **Railway Volume** pada mount path `/app/uploads` dan pertahankan jumlah replica web service tetap **1**.
 - **Artefak Model ML (`.joblib`):** File `*.joblib` dikecualikan oleh `.gitignore`. Jika artefak model belum tersedia di container, sistem tetap menerima laporan melalui mekanisme *fallback* verifikasi manual sesuai FR-10.
-- **Rate Limiter:** Pembatasan frekuensi di memori (`SlidingWindowRateLimiter`) berjalan per proses worker/instance. Untuk MVP, jalankan **1 replica** dan `GUNICORN_WORKERS=1` agar batas 10/menit/IP dan 300/hari tidak berlipat. Jika worker/replica ditambah, pasang limiter eksternal (Nginx/Redis) terlebih dahulu.
+- **Rate Limiter:** Pembatasan frekuensi menggunakan `SlidingWindowRateLimiter` di memori dan berjalan per proses worker/instance. Untuk MVP, gunakan **1 replica** dan `GUNICORN_WORKERS=1`. Batas yang diterapkan meliputi pelacakan tiket (`/lacak`) 15 request/menit/IP, chatbot 10 request/menit/IP, kuota panggilan Gemini 300 request/hari, dan pengiriman laporan 10 request/menit. Karena limiter berjalan di memori, penambahan worker atau replica dapat membuat batas tersebut berlaku terpisah. Gunakan limiter eksternal (misalnya Redis) jika ingin batas terkoordinasi lintas worker/replica.
 - **Retensi Chat Log 90 Hari (Cron Service):** Untuk menjalankan pembersihan fisik terjadwal di Railway, buat *Cron Service* terpisah pada repo yang sama dengan jadwal harian `15 18 * * *` (18:15 UTC / 01:15 WIB), kebijakan restart *Never*, env `FLASK_CONFIG`, `SECRET_KEY`, `DATABASE_URL` yang sama, dan Start Command:
   ```bash
   flask --app wsgi:app purge-chat-logs --batch-size 500
