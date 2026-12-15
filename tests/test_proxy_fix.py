@@ -1,15 +1,16 @@
 """Pengujian konfigurasi TRUSTED_PROXIES_COUNT dan pemasangan ProxyFix di create_app."""
 import pytest
 
-from app.config import TestingConfig
+import app.config as config_module
+
 from app.utils.rate_limiter import get_client_ip
 
 
 @pytest.fixture()
 def restore_trusted_proxies():
-    original = TestingConfig.TRUSTED_PROXIES_COUNT
+    original = config_module.TestingConfig.TRUSTED_PROXIES_COUNT
     yield
-    TestingConfig.TRUSTED_PROXIES_COUNT = original
+    config_module.TestingConfig.TRUSTED_PROXIES_COUNT = original
 
 
 def _probe_client(app):
@@ -36,7 +37,7 @@ def test_create_app_installs_proxyfix_when_trusted_proxies_positive(
 ):
     """create_app memasang ProxyFix saat TRUSTED_PROXIES_COUNT=1 (satu hop Railway)."""
     monkeypatch.setenv("SECRET_KEY", "a" * 64)
-    TestingConfig.TRUSTED_PROXIES_COUNT = 1
+    config_module.TestingConfig.TRUSTED_PROXIES_COUNT = 1
 
     from app import create_app
 
@@ -50,7 +51,7 @@ def test_create_app_skips_proxyfix_when_trusted_proxies_zero(
 ):
     """Tanpa proxy tepercaya, header X-Forwarded-For mentah tidak dipercaya."""
     monkeypatch.setenv("SECRET_KEY", "a" * 64)
-    TestingConfig.TRUSTED_PROXIES_COUNT = 0
+    config_module.TestingConfig.TRUSTED_PROXIES_COUNT = 0
 
     from app import create_app
 
