@@ -6,10 +6,10 @@
         "...",
         "python -m pip install --upgrade --no-cache-dir pip==26.2.2 setuptools==84.1.0",
         {
-          "src": "requirements-prod.txt",
-          "dest": "requirements-prod.txt"
+          "src": "requirements-prod.lock.txt",
+          "dest": "requirements-prod.lock.txt"
         },
-        "pip install --no-cache-dir -r requirements-prod.txt"
+        "pip install --no-cache-dir --require-hashes --no-deps -r requirements-prod.lock.txt"
       ]
     }
   },
